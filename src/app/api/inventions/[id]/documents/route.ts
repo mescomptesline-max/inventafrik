@@ -13,19 +13,34 @@ export const dynamic = "force-dynamic";
 // Confidential documents go to the PRIVATE bucket and are only readable through /api/files/document/<id>.
 export const POST = authRoute(["inventor"], async ({ req, user, params, ip }) => {
   const inv = await ownedInvention(params.id, user.id);
-  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(inventionDocuments).where(eq(inventionDocuments.inventionId, inv.id));
-  if (n >= 20) throw new ApiError(409, "conflict");
   const fd = await readForm(req);
   const kindRaw = formString(fd, "kind");
   const kind = kindRaw === "intellectual_property" ? "intellectual_property" : "technical";
   const up = await validateUpload(fd.get("file"), DOC_MIME, MAX_DOC_BYTES);
   const key = newKey(`documents/${inv.id}`, up.ext);
-  await storage().put("private", key, up.buffer, up.mime);
-  const [d] = await db.insert(inventionDocuments).values({
-    inventionId: inv.id, ownerId: user.id, kind, storageKey: key, filename: up.filename, mime: up.mime, size: up.size,
-  }).returning({ id: inventionDocuments.id });
+  let documentId: string;
+
+  try {
+    const [created] = await db.transaction(async (tx) => {
+      // Serialize uploads for this invention to enforce the 20-document quota under concurrency.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${inv.id}))`);
+      const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(inventionDocuments)
+        .where(eq(inventionDocuments.inventionId, inv.id));
+      if (n >= 20) throw new ApiError(409, "conflict");
+      await storage().put("private", key, up.buffer, up.mime);
+      return tx.insert(inventionDocuments).values({
+        inventionId: inv.id, ownerId: user.id, kind, storageKey: key, filename: up.filename, mime: up.mime, size: up.size,
+      }).returning({ id: inventionDocuments.id });
+    });
+    documentId = created.id;
+  } catch (error) {
+    // If the database insert fails after the object upload, remove the unreferenced object.
+    await storage().delete("private", key).catch(() => undefined);
+    throw error;
+  }
+
   await audit({ actorId: user.id, action: "invention.document_add", targetType: "invention", targetId: inv.id, ip });
-  return { ok: true, id: d.id };
+  return { ok: true, id: documentId };
 });
 
 export const DELETE = authRoute(["inventor"], async ({ req, user, params, ip }) => {
