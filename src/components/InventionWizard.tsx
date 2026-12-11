@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Field } from "@/components/ApiForm";
 
@@ -29,6 +29,7 @@ export function InventionWizard({ fields, locale }: Props) {
   const [saveState, setSaveState] = useState<"local" | "saving" | "saved" | "error">("local");
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState("");
+  const saveInFlight = useRef(false);
 
   const fieldMap = useMemo(() => new Map(fields.map((f) => [f.name, f])), [fields]);
   const visibleFields = groups[step].names.map((name) => fieldMap.get(name)).filter((f): f is Field => Boolean(f));
@@ -60,6 +61,8 @@ export function InventionWizard({ fields, locale }: Props) {
     if (title.length < 3 || summary.length < 20 || !country || !stage) return;
 
     const timer = window.setTimeout(async () => {
+      if (saveInFlight.current) return;
+      saveInFlight.current = true;
       setSaveState("saving");
       setError("");
       const payload: Record<string, unknown> = {};
@@ -90,6 +93,8 @@ export function InventionWizard({ fields, locale }: Props) {
       } catch (e) {
         setSaveState("error");
         setError(e instanceof Error ? e.message : "Erreur de sauvegarde.");
+      } finally {
+        saveInFlight.current = false;
       }
     }, 900);
     return () => window.clearTimeout(timer);
@@ -148,9 +153,9 @@ export function InventionWizard({ fields, locale }: Props) {
   }
 
   async function finish() {
-    if (!draftId) {
-      setError("Complétez au minimum le titre, le résumé, le pays et le stade pour enregistrer le brouillon.");
-      setStep(0); return;
+    if (saveInFlight.current) {
+      setError("La sauvegarde automatique est en cours. Patientez quelques secondes puis réessayez.");
+      return;
     }
     setSaveState("saving");
     const payload: Record<string, unknown> = {};
@@ -159,13 +164,15 @@ export function InventionWizard({ fields, locale }: Props) {
       payload[field.name] = field.type === "checkbox" ? Boolean(value) : value;
     }
     try {
-      const response = await fetch(`/api/inventions/${draftId}`, {
-        method: "PUT", credentials: "same-origin",
+      const response = await fetch(draftId ? `/api/inventions/${draftId}` : "/api/inventions", {
+        method: draftId ? "PUT" : "POST", credentials: "same-origin",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
-      if (!response.ok) throw new Error("Impossible d’enregistrer les dernières modifications.");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || (!draftId && !data.id)) throw new Error(data.error?.message ?? "Impossible d’enregistrer le brouillon.");
+      const savedId = draftId || data.id;
       window.localStorage.removeItem(storageKey);
-      router.push(`/dashboard/inventions/${draftId}`);
+      router.push(`/dashboard/inventions/${savedId}`);
       router.refresh();
     } catch (e) {
       setSaveState("error");
