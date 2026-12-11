@@ -15,27 +15,48 @@ const MAX_MEDIA = 12;
 
 export const POST = authRoute(["inventor"], async ({ req, user, params, ip }) => {
   const inv = await ownedInvention(params.id, user.id);
-  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(inventionMedia).where(eq(inventionMedia.inventionId, inv.id));
-  if (n >= MAX_MEDIA) throw new ApiError(409, "conflict");
   const fd = await readForm(req);
   const caption = formString(fd, "caption")?.trim().slice(0, 200) || null;
   const videoRaw = formString(fd, "videoUrl")?.trim();
 
   let row: typeof inventionMedia.$inferInsert;
+  let upload: Awaited<ReturnType<typeof validateUpload>> | null = null;
   if (videoRaw) {
     const embed = parseVideoUrl(videoRaw);
     if (!embed) throw new ApiError(400, "validation", { videoUrl: "invalid_field" });
-    row = { inventionId: inv.id, kind: "video", videoUrl: embed, caption, position: n };
+    row = { inventionId: inv.id, kind: "video", videoUrl: embed, caption };
   } else {
-    const up = await validateUpload(fd.get("file"), IMAGE_MIME, MAX_IMAGE_BYTES);
-    const key = newKey(`inventions/${inv.id}`, up.ext);
-    await storage().put("public", key, up.buffer, up.mime);
-    row = { inventionId: inv.id, kind: "image", storageKey: key, caption, position: n };
+    upload = await validateUpload(fd.get("file"), IMAGE_MIME, MAX_IMAGE_BYTES);
+    const key = newKey(`inventions/${inv.id}`, upload.ext);
+    row = { inventionId: inv.id, kind: "image", storageKey: key, caption };
   }
-  const [m] = await db.insert(inventionMedia).values(row).returning({ id: inventionMedia.id });
-  if (row.kind === "image" && !inv.mainMediaId) await db.update(inventions).set({ mainMediaId: m.id }).where(eq(inventions.id, inv.id));
+
+  let mediaId: string;
+  try {
+    const [created] = await db.transaction(async (tx) => {
+      // Serialize media additions for this invention so concurrent requests respect the quota and position.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${inv.id}))`);
+      const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(inventionMedia)
+        .where(eq(inventionMedia.inventionId, inv.id));
+      if (n >= MAX_MEDIA) throw new ApiError(409, "conflict");
+      const nextRow = { ...row, position: n };
+      if (upload && nextRow.kind === "image") {
+        await storage().put("public", nextRow.storageKey!, upload.buffer, upload.mime);
+      }
+      const [inserted] = await tx.insert(inventionMedia).values(nextRow).returning({ id: inventionMedia.id });
+      if (nextRow.kind === "image" && !inv.mainMediaId) {
+        await tx.update(inventions).set({ mainMediaId: inserted.id }).where(eq(inventions.id, inv.id));
+      }
+      return [inserted];
+    });
+    mediaId = created.id;
+  } catch (error) {
+    if (row.kind === "image" && row.storageKey) await storage().delete("public", row.storageKey).catch(() => undefined);
+    throw error;
+  }
+
   await audit({ actorId: user.id, action: "invention.media_add", targetType: "invention", targetId: inv.id, meta: { kind: row.kind }, ip });
-  return { ok: true, id: m.id };
+  return { ok: true, id: mediaId };
 });
 
 export const PATCH = authRoute(["inventor"], async ({ req, user, params }) => {
