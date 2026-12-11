@@ -30,6 +30,8 @@ export function InventionWizard({ fields, locale }: Props) {
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState("");
   const saveInFlight = useRef(false);
+  const saveAgain = useRef(false);
+  const [saveRevision, setSaveRevision] = useState(0);
 
   const fieldMap = useMemo(() => new Map(fields.map((f) => [f.name, f])), [fields]);
   const visibleFields = groups[step].names.map((name) => fieldMap.get(name)).filter((f): f is Field => Boolean(f));
@@ -61,7 +63,7 @@ export function InventionWizard({ fields, locale }: Props) {
     if (title.length < 3 || summary.length < 20 || !country || !stage) return;
 
     const timer = window.setTimeout(async () => {
-      if (saveInFlight.current) return;
+      if (saveInFlight.current) { saveAgain.current = true; return; }
       saveInFlight.current = true;
       setSaveState("saving");
       setError("");
@@ -95,10 +97,14 @@ export function InventionWizard({ fields, locale }: Props) {
         setError(e instanceof Error ? e.message : "Erreur de sauvegarde.");
       } finally {
         saveInFlight.current = false;
+        if (saveAgain.current) {
+          saveAgain.current = false;
+          setSaveRevision((revision) => revision + 1);
+        }
       }
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [values, draftId, fields, hydrated]);
+  }, [values, draftId, fields, hydrated, saveRevision]);
 
   function update(name: string, value: string | boolean) {
     setValues((current) => ({ ...current, [name]: value }));
