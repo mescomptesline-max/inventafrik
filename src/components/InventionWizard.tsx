@@ -15,6 +15,44 @@ const groups = [
   { title: "Vérification et enregistrement", hint: "Relisez les informations avant d’enregistrer votre brouillon.", names: [] },
 ];
 
+
+const wizardCopy = {
+  fr: {
+    steps: [
+      ["Informations essentielles", "Présentez votre invention en quelques mots."],
+      ["Description de l’invention", "Expliquez le problème, votre solution et son fonctionnement."],
+      ["Vos besoins et partenariats", "Indiquez le type d’accompagnement que vous recherchez."],
+      ["Propriété intellectuelle", "Précisez les éléments utiles concernant la protection de votre invention."],
+      ["Vérification et enregistrement", "Relisez les informations avant d’enregistrer votre brouillon."],
+    ],
+    select: "{copy.select}", previous: "Précédent", next: "Continuer", finish: "Enregistrer le brouillon",
+    review: "{copy.review}",
+    saving: "Enregistrement en cours…", saved: "✓ Brouillon enregistré", failed: "Échec de sauvegarde", local: "Brouillon local en cours",
+    footer: "{copy.footer}",
+    wait: "La sauvegarde automatique est en cours. Patientez quelques secondes puis réessayez.",
+    titleMin: "Le titre doit contenir au moins 3 caractères.", summaryMin: "Le résumé doit contenir au moins 20 caractères.",
+    missing: "Veuillez renseigner :", createError: "Impossible de créer le brouillon.", saveError: "La sauvegarde a échoué.",
+    finalError: "Impossible d’enregistrer le brouillon.", genericError: "Erreur de sauvegarde.",
+  },
+  en: {
+    steps: [
+      ["Essential information", "Introduce your invention in a few words."],
+      ["Invention description", "Explain the problem, your solution and how it works."],
+      ["Needs and partnerships", "Tell us what kind of support you are looking for."],
+      ["Intellectual property", "Provide relevant information about protecting your invention."],
+      ["Review and save", "Review your information before saving your draft."],
+    ],
+    select: "— Select —", previous: "Previous", next: "Continue", finish: "Save draft",
+    review: "Review the key information before finishing. Your invention will be saved as a draft and will not be published automatically.",
+    saving: "Saving…", saved: "✓ Draft saved", failed: "Save failed", local: "Local draft in progress",
+    footer: "Automatic saving starts once the essential information is complete. You can leave and resume this draft in the same browser.",
+    wait: "An automatic save is in progress. Wait a few seconds and try again.",
+    titleMin: "The title must contain at least 3 characters.", summaryMin: "The summary must contain at least 20 characters.",
+    missing: "Please complete:", createError: "Unable to create the draft.", saveError: "Saving failed.",
+    finalError: "Unable to save the draft.", genericError: "A saving error occurred.",
+  },
+} as const;
+
 const emptyValue = (field: Field): string | boolean => {
   if (field.type === "checkbox") return Boolean(field.defaultValue);
   return String(field.defaultValue ?? "");
@@ -22,6 +60,8 @@ const emptyValue = (field: Field): string | boolean => {
 
 export function InventionWizard({ fields, locale }: Props) {
   const router = useRouter();
+  const isEn = locale.startsWith("en");
+  const copy = isEn ? wizardCopy.en : wizardCopy.fr;
   const storageKey = "inventafrik:new-invention-draft:v1";
   const [values, setValues] = useState<Values>(() => Object.fromEntries(fields.map((f) => [f.name, emptyValue(f)])));
   const [step, setStep] = useState(0);
@@ -79,7 +119,7 @@ export function InventionWizard({ fields, locale }: Props) {
             headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
           });
           const data = await created.json();
-          if (!created.ok || !data.id) throw new Error(data.error?.message ?? "Impossible de créer le brouillon.");
+          if (!created.ok || !data.id) throw new Error(data.error?.message ?? copy.createError);
           setDraftId(data.id);
         } else {
           const saved = await fetch(`/api/inventions/${draftId}`, {
@@ -88,13 +128,13 @@ export function InventionWizard({ fields, locale }: Props) {
           });
           if (!saved.ok) {
             const data = await saved.json().catch(() => ({}));
-            throw new Error(data.error?.message ?? "La sauvegarde a échoué.");
+            throw new Error(data.error?.message ?? copy.saveError);
           }
         }
         setSaveState("saved");
       } catch (e) {
         setSaveState("error");
-        setError(e instanceof Error ? e.message : "Erreur de sauvegarde.");
+        setError(e instanceof Error ? e.message : copy.genericError);
       } finally {
         saveInFlight.current = false;
         if (saveAgain.current) {
@@ -116,14 +156,14 @@ export function InventionWizard({ fields, locale }: Props) {
     for (const field of required) {
       const value = values[field.name];
       if (value === "" || value == null || value === false) {
-        setError(`Veuillez renseigner : ${field.label}.`);
+        setError(`${copy.missing} ${field.label}.`);
         return false;
       }
       if (field.name === "title" && String(value).trim().length < 3) {
-        setError("Le titre doit contenir au moins 3 caractères."); return false;
+        setError(copy.titleMin); return false;
       }
       if (field.name === "summary" && String(value).trim().length < 20) {
-        setError("Le résumé doit contenir au moins 20 caractères."); return false;
+        setError(copy.summaryMin); return false;
       }
     }
     setError("");
@@ -160,7 +200,7 @@ export function InventionWizard({ fields, locale }: Props) {
 
   async function finish() {
     if (saveInFlight.current) {
-      setError("La sauvegarde automatique est en cours. Patientez quelques secondes puis réessayez.");
+      setError(copy.wait);
       return;
     }
     setSaveState("saving");
@@ -175,7 +215,7 @@ export function InventionWizard({ fields, locale }: Props) {
         headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok || (!draftId && !data.id)) throw new Error(data.error?.message ?? "Impossible d’enregistrer le brouillon.");
+      if (!response.ok || (!draftId && !data.id)) throw new Error(data.error?.message ?? copy.finalError);
       const savedId = draftId || data.id;
       window.localStorage.removeItem(storageKey);
       router.push(`/dashboard/inventions/${savedId}`);
@@ -187,12 +227,11 @@ export function InventionWizard({ fields, locale }: Props) {
   }
 
   const progress = Math.round(((step + 1) / groups.length) * 100);
-  const isEn = locale.startsWith("en");
   return (
     <div className="space-y-6">
       <div className="card space-y-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><p className="text-sm font-bold text-brand">{isEn ? `Step ${step + 1} of ${groups.length}` : `Étape ${step + 1} sur ${groups.length}`}</p><h2 className="text-xl font-bold text-brand">{groups[step].title}</h2><p className="mt-1 text-sm text-muted">{groups[step].hint}</p></div>
+          <div><p className="text-sm font-bold text-brand">{isEn ? `Step ${step + 1} of ${groups.length}` : `Étape ${step + 1} sur ${groups.length}`}</p><h2 className="text-xl font-bold text-brand">{copy.steps[step][0]}</h2><p className="mt-1 text-sm text-muted">{copy.steps[step][1]}</p></div>
           <span className="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand">{progress}%</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-leaf transition-all" style={{ width: `${progress}%` }} /></div>
@@ -213,12 +252,12 @@ export function InventionWizard({ fields, locale }: Props) {
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
           <div className="text-xs" role="status">
-            {saveState === "saving" ? <span className="text-muted">Enregistrement en cours…</span> : saveState === "saved" ? <span className="font-semibold text-leaf-700">✓ Brouillon enregistré</span> : saveState === "error" ? <span className="text-danger">Échec de sauvegarde</span> : <span className="text-muted">Brouillon local en cours</span>}
+            {saveState === "saving" ? <span className="text-muted">{copy.saving}</span> : saveState === "saved" ? <span className="font-semibold text-leaf-700">{copy.saved}</span> : saveState === "error" ? <span className="text-danger">{copy.failed}</span> : <span className="text-muted">{copy.local}</span>}
             {error && <p className="mt-1 text-danger">{error}</p>}
           </div>
           <div className="flex gap-2">
-            {step > 0 && <button type="button" className="btn-outline" onClick={() => { setError(""); setStep((s) => s - 1); }}>Précédent</button>}
-            {step < groups.length - 1 ? <button type="button" className="btn-primary" onClick={() => { if (validateStep()) setStep((s) => s + 1); }}>Continuer</button> : <button type="button" className="btn-accent" onClick={finish} disabled={saveState === "saving"}>Enregistrer le brouillon</button>}
+            {step > 0 && <button type="button" className="btn-outline" onClick={() => { setError(""); setStep((s) => s - 1); }}>{copy.previous}</button>}
+            {step < groups.length - 1 ? <button type="button" className="btn-primary" onClick={() => { if (validateStep()) setStep((s) => s + 1); }}>{copy.next}</button> : <button type="button" className="btn-accent" onClick={finish} disabled={saveState === "saving"}>{copy.finish}</button>}
           </div>
         </div>
       </div>
