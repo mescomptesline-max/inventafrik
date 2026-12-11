@@ -222,7 +222,7 @@ export function InventionWizard({ fields, locale }: Props) {
       router.refresh();
     } catch (e) {
       setSaveState("error");
-      setError(e instanceof Error ? e.message : "Erreur de sauvegarde.");
+      setError(e instanceof Error ? e.message : copy.genericError);
     }
   }
 
@@ -236,13 +236,13 @@ export function InventionWizard({ fields, locale }: Props) {
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-leaf transition-all" style={{ width: `${progress}%` }} /></div>
         <div className="grid grid-cols-5 gap-1.5">
-          {groups.map((item, index) => <button key={item.title} type="button" onClick={() => { if (index <= step) setStep(index); }} aria-label={item.title} className={`h-2 rounded-full ${index <= step ? "bg-leaf" : "bg-line"}`} />)}
+          {groups.map((item, index) => <button key={item.title} type="button" onClick={() => { if (index <= step) setStep(index); }} aria-label={copy.steps[index][0]} className={`h-2 rounded-full ${index <= step ? "bg-leaf" : "bg-line"}`} />)}
         </div>
         {step < groups.length - 1 ? (
           <div className="grid gap-5 sm:grid-cols-2">{visibleFields.map(renderField)}</div>
         ) : (
           <div className="space-y-4">
-            <p className="text-sm text-muted">Vérifiez les principales informations avant de terminer. Votre invention sera enregistrée comme brouillon et ne sera pas publiée automatiquement.</p>
+            <p className="text-sm text-muted">{copy.review}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               {fields.filter((f) => ["title", "summary", "domainId", "stage", "country", "city", "description", "problem", "solution", "needsDetails", "ipDeclaration"].includes(f.name)).map((f) => (
                 <div key={f.name} className="rounded-xl border border-line p-3"><p className="text-xs font-bold text-muted">{f.label}</p><p className="mt-1 whitespace-pre-wrap text-sm text-brand">{String(values[f.name] || "—")}</p></div>
@@ -261,7 +261,7 @@ export function InventionWizard({ fields, locale }: Props) {
           </div>
         </div>
       </div>
-      <p className="text-xs text-muted">La sauvegarde automatique démarre dès que les informations essentielles sont complétées. Vous pouvez quitter et reprendre ce brouillon sur ce même navigateur.</p>
+      <p className="text-xs text-muted">{copy.footer}</p>
     </div>
   );
 }
