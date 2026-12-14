@@ -7,7 +7,10 @@ import { Menu, X } from "lucide-react";
 export function MobileMenu({ links, menuLabel, closeLabel, children }: { links: { href: string; label: string }[]; menuLabel: string; closeLabel: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
-  useEffect(() => { setOpen(false); }, [pathname]);
+  // Close on navigation: adjust state during render (React-recommended pattern)
+  // instead of a synchronous setState in an effect.
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) { setPrevPathname(pathname); setOpen(false); }
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };

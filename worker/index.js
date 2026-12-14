@@ -26,7 +26,7 @@ function slugPath(pathname) {
   return match?.[1] ?? null;
 }
 
-export default {
+const worker = {
   async fetch(request, env) {
     const url = new URL(request.url);
     const cors = corsHeaders(request.headers.get("origin"));
@@ -96,3 +96,5 @@ export default {
     }
   },
 };
+
+export default worker;

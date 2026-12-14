@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Installation reproductible à partir de package-lock.json.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # Tests unitaires uniquement. Les tests d'intégration
+      # (tests/integration) exigent un serveur de production et un
+      # PostgreSQL réels : ils ne font pas partie de cette CI minimale
+      # et devront être ajoutés avec un service PostgreSQL dédié
+      # (ou réécrits pour la cible Cloudflare D1/R2).
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Worker tests
+        run: npm run test:worker
+
+      - name: Worker syntax check
+        run: |
+          node --check worker/index.js
+          node --check worker/auth.js

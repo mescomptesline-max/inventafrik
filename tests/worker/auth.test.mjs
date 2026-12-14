@@ -28,7 +28,8 @@ test('registration writes only compatible D1 identity/profile tables and never c
   assert.match(statements[2].sql,/INSERT INTO profiles/);
   assert.match(statements[3].sql,/INSERT INTO inventor_profiles/);
   assert.doesNotMatch(statements[0].sql,/admin/);
-  assert.match(statements[0].params[3],/^pbkdf2-sha256\$310000\$/);
+  // 100000 = plafond du runtime Cloudflare Workers (voir docs/PHASE7_PBKDF2_COMPATIBILITY.md)
+  assert.match(statements[0].params[3],/^pbkdf2-sha256\$100000\$/);
 });
 
 test('registration rejects weak passwords and unsupported roles', async()=>{
