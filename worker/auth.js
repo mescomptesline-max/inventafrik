@@ -15,17 +15,17 @@ function fromB64url(value) {
   const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((value.length + 3) % 4);
   return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
 }
-async function digest(value) {
+export async function digest(value) {
   const hash = await crypto.subtle.digest("SHA-256", encoder.encode(value));
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function hashPassword(password) {
+export async function hashPassword(password) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITERATIONS }, key, 256);
   return `pbkdf2-sha256$${PBKDF2_ITERATIONS}$${b64url(salt)}$${b64url(new Uint8Array(bits))}`;
 }
-async function verifyPassword(password, stored) {
+export async function verifyPassword(password, stored) {
   try {
     let [algorithm, iterationsRaw, saltRaw, expectedRaw] = String(stored ?? "").split("$");
     let iterations = Number(iterationsRaw);
@@ -51,23 +51,23 @@ function cookieOptions(maxAge) {
 function setCookie(token, maxAge) {
   return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 }
-function readCookie(request) {
+export function readCookie(request) {
   const raw = request.headers.get("cookie") ?? "";
   const found = raw.split(";").map(v => v.trim()).find(v => v.startsWith(`${SESSION_COOKIE}=`));
   return found ? found.slice(SESSION_COOKIE.length + 1) : null;
 }
-function json(data, status = 200, headers = {}) {
+export function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...headers } });
 }
 function validEmail(email) { return typeof email === "string" && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); }
-function validPassword(password) { return typeof password === "string" && password.length >= 12 && password.length <= 200 && /[A-Za-z]/.test(password) && /[0-9]/.test(password); }
+export function validPassword(password) { return typeof password === "string" && password.length >= 12 && password.length <= 200 && /[A-Za-z]/.test(password) && /[0-9]/.test(password); }
 function safeText(value, max) { return typeof value === "string" ? value.trim().slice(0, max) || null : null; }
-function sameOrigin(request) {
+export function sameOrigin(request) {
   const origin = request.headers.get("origin");
   if (!origin) return false;
   try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
 }
-async function rateLimit(db, key, now) {
+export async function rateLimit(db, key, now) {
   const keyHash = await digest(key);
   const row = await db.prepare("SELECT attempts, window_started_at AS windowStartedAt, blocked_until AS blockedUntil FROM auth_rate_limits WHERE key_hash = ?").bind(keyHash).first();
   if (row?.blockedUntil && Date.parse(row.blockedUntil) > now) return false;
@@ -79,7 +79,7 @@ async function rateLimit(db, key, now) {
   await db.prepare("UPDATE auth_rate_limits SET attempts = ?, blocked_until = ? WHERE key_hash = ?").bind(attempts, attempts >= 8 ? new Date(now + 15 * 60 * 1000).toISOString() : null, keyHash).run();
   return attempts <= 8;
 }
-async function currentUser(request, env) {
+export async function currentUser(request, env) {
   const token = readCookie(request);
   if (!token || token.length > 100) return null;
   const tokenHash = await digest(token);
@@ -218,13 +218,40 @@ async function handleBootstrapAdmin(request, env) {
   return json({ data: { id, email, name, role: "admin", status: "active" }, message: "first_admin_created" }, 201);
 }
 
+async function handleChangePassword(request, env) {
+  if (!sameOrigin(request)) return json({ error: "origin_not_allowed" }, 403);
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: "unauthorized" }, 401);
+  let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+  const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
+  const newPassword = body.newPassword;
+  if (!validPassword(newPassword)) return json({ error: "invalid_password", requirements: { password: "12 caractères minimum, lettres et chiffres" } }, 400);
+  if (newPassword === currentPassword) return json({ error: "password_unchanged" }, 400);
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const allowed = await rateLimit(env.DB, `password:${user.id}:${ip}`, Date.now());
+  if (!allowed) return json({ error: "too_many_attempts" }, 429, { "retry-after": "900" });
+  const row = await env.DB.prepare("SELECT password_hash AS passwordHash FROM users WHERE id=? LIMIT 1").bind(user.id).first();
+  const valid = await verifyPassword(currentPassword, row?.passwordHash);
+  if (!valid) return json({ error: "current_password_invalid" }, 401);
+  const passwordHash = await hashPassword(newPassword);
+  const now = new Date().toISOString();
+  const currentTokenHash = await digest(readCookie(request));
+  await env.DB.batch([
+    env.DB.prepare("UPDATE users SET password_hash=?,updated_at=? WHERE id=?").bind(passwordHash, now, user.id),
+    // Revoke every other session; the current session stays valid.
+    env.DB.prepare("DELETE FROM auth_sessions WHERE user_id=? AND id<>?").bind(user.id, currentTokenHash),
+  ]);
+  return json({ data: { passwordChanged: true, otherSessionsRevoked: true } });
+}
+
 export async function routeAuth(request, env, pathname) {
   if(pathname==="/api/v1/auth/bootstrap-admin" && request.method==="POST") return handleBootstrapAdmin(request,env);
   if(pathname==="/api/v1/auth/register" && request.method==="POST") return handleRegister(request,env);
   if(pathname==="/api/v1/auth/login" && request.method==="POST") return handleLogin(request,env);
   if(pathname==="/api/v1/auth/logout" && request.method==="POST") return handleLogout(request,env);
+  if(pathname==="/api/v1/auth/password" && request.method==="POST") return handleChangePassword(request,env);
   if(pathname==="/api/v1/auth/me" && request.method==="GET") return handleMe(request,env);
   if(pathname==="/api/v1/profile" && ["GET","PATCH"].includes(request.method)) return handleProfile(request,env);
-  if(["/api/v1/auth/bootstrap-admin","/api/v1/auth/register","/api/v1/auth/login","/api/v1/auth/logout","/api/v1/auth/me","/api/v1/profile"].includes(pathname)) return json({error:"method_not_allowed"},405,{allow:pathname.endsWith("/profile")?"GET, PATCH":"POST or GET as documented"});
+  if(["/api/v1/auth/bootstrap-admin","/api/v1/auth/register","/api/v1/auth/login","/api/v1/auth/logout","/api/v1/auth/password","/api/v1/auth/me","/api/v1/profile"].includes(pathname)) return json({error:"method_not_allowed"},405,{allow:pathname.endsWith("/profile")?"GET, PATCH":"POST or GET as documented"});
   return null;
 }

@@ -43,3 +43,4 @@ jobs:
         run: |
           node --check worker/index.js
           node --check worker/auth.js
+          node --check worker/admin.js
