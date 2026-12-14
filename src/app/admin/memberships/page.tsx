@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { memberships, payments, users } from "@/db/schema";
 import { ActionButton } from "@/components/ActionButton";
@@ -14,12 +14,12 @@ export default async function AdminMemberships() {
   await requireUser(["admin"]);
   const { t, locale } = await getT();
   const [rows, pays, inventors] = await Promise.all([
-    db.select({ m: memberships, name: users.name, email: users.email }).from(memberships).innerJoin(users, eq(users.id, memberships.userId)).orderBy(desc(memberships.createdAt)).limit(100),
+    db.select({ m: memberships, name: users.name, email: users.email, expired: sql<boolean>`(${memberships.expiresAt} is not null and ${memberships.expiresAt} <= now())` }).from(memberships).innerJoin(users, eq(users.id, memberships.userId)).orderBy(desc(memberships.createdAt)).limit(100),
     db.select({ p: payments, name: users.name }).from(payments).innerJoin(users, eq(users.id, payments.userId)).orderBy(desc(payments.createdAt)).limit(50),
     db.select({ id: users.id, name: users.name, email: users.email }).from(users).where(eq(users.role, "inventor")).orderBy(users.name).limit(300),
   ]);
-  const now = Date.now();
-  const effective = (m: (typeof rows)[number]["m"]) => (m.status === "active" && m.expiresAt && m.expiresAt.getTime() <= now ? "expired" : m.status);
+  // Expiry is evaluated by the database (now()) in the query above: no impure clock read during render.
+  const effective = (m: (typeof rows)[number]["m"], expired: boolean) => (m.status === "active" && expired ? "expired" : m.status);
   return (
     <>
       <PageHeader title={t("adm.memberships")} />
@@ -32,11 +32,11 @@ export default async function AdminMemberships() {
       </section>
       <DataTable rows={rows} empty={<EmptyState title={t("common.noResults")} />} columns={[
         { header: t("common.name"), cell: ({ name, email }) => <div><p className="font-bold text-brand">{name}</p><p className="text-xs text-muted">{email}</p></div> },
-        { header: t("common.status"), cell: ({ m }) => <StatusBadge status={effective(m)} label={t.d("mstatus", effective(m))} /> },
+        { header: t("common.status"), cell: ({ m, expired }) => <StatusBadge status={effective(m, expired)} label={t.d("mstatus", effective(m, expired))} /> },
         { header: t("common.type"), cell: ({ m }) => t.d("mem.source", m.source) },
         { header: t("mem.startsAt"), cell: ({ m }) => fmtDate(m.startsAt, locale) },
         { header: t("mem.expiresAt"), cell: ({ m }) => fmtDate(m.expiresAt, locale) },
-        { header: t("common.actions"), cell: ({ m }) => effective(m) === "active" ? <ActionButton url="/api/admin/memberships" body={{ userId: m.userId, action: "revoke" }} label={t("adm.revoke")} variant="danger" confirm={t("adm.confirmRevoke")} /> : null },
+        { header: t("common.actions"), cell: ({ m, expired }) => effective(m, expired) === "active" ? <ActionButton url="/api/admin/memberships" body={{ userId: m.userId, action: "revoke" }} label={t("adm.revoke")} variant="danger" confirm={t("adm.confirmRevoke")} /> : null },
       ]} />
       <h2 className="mb-3 mt-10 text-lg">{t("mem.history")}</h2>
       <DataTable rows={pays} empty={<EmptyState title={t("mem.noPayments")} />} columns={[

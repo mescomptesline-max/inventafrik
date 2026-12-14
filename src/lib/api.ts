@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ZodError, type ZodType } from "zod";
+import { ZodError, type z, type ZodTypeAny } from "zod";
 import type { Locale, Role } from "@/lib/constants";
 import { getUserByToken, SESSION_COOKIE, type SessionUser } from "@/lib/auth";
 import { LOCALE_COOKIE, makeT, pickLocale, translate, type TFn } from "@/lib/i18n/core";
@@ -97,7 +97,10 @@ export function authRoute(roles: Role[] | true, handler: Handler<AuthCtx>) {
   return (req: NextRequest, rc: RouteCtx) => run(req, rc, { auth: roles }, handler as Handler<never>);
 }
 
-export async function readJson<T>(req: Request, schema: ZodType<T>): Promise<T> {
+// Returns the schema OUTPUT type (z.infer): coercion fields (boolish/optStr/optInt) take
+// unknown input but produce boolean/string|null/number|null. The previous ZodType<T>
+// signature inferred the input type, typing those fields as unknown downstream.
+export async function readJson<S extends ZodTypeAny>(req: Request, schema: S): Promise<z.infer<S>> {
   const len = Number(req.headers.get("content-length") ?? 0);
   if (len > 1_000_000) throw new ApiError(413, "too_large");
   let raw: unknown;

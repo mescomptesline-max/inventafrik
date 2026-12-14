@@ -32,7 +32,7 @@ class Client {
     }
     this.last = res;
     const text = await res.text();
-    let data: any = null; // eslint-disable-line @typescript-eslint/no-explicit-any
+    let data: any = null;
     try { data = JSON.parse(text); } catch { /* html or binary */ }
     return { status: res.status, data, text, headers: res.headers };
   }

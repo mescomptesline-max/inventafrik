@@ -3,26 +3,25 @@ import {
   ALL_COUNTRY_CODES, INVESTOR_TYPES, PARTNER_TYPES, PROPOSAL_TYPES, SELF_REGISTER_ROLES, STAGES, VERIFICATION_TYPES, LOCALES,
 } from "@/lib/constants";
 
-export const boolish = z.preprocess((v) => v === true || v === "true" || v === "on" || v === "1", z.boolean());
+// NOTE: z.unknown().transform(...).pipe(...) instead of z.preprocess(...): same runtime
+// coercion, but the output type is known (preprocess typed these fields as unknown).
+export const boolish = z.unknown().transform((v) => v === true || v === "true" || v === "on" || v === "1").pipe(z.boolean());
 const emptyToNull = (v: unknown) => (typeof v === "string" ? (v.trim() === "" ? null : v.trim()) : v ?? null);
-export const optStr = (max: number) => z.preprocess(emptyToNull, z.string().max(max).nullable());
+export const optStr = (max: number) => z.unknown().transform(emptyToNull).pipe(z.string().max(max).nullable());
 export const reqStr = (min: number, max: number) => z.string().trim().min(min).max(max);
-export const optInt = z.preprocess(
-  (v) => (v === "" || v == null ? null : Number(v)),
-  z.number().int().min(0).max(1_000_000_000_000).nullable(),
-);
+export const optInt = z.unknown()
+  .transform((v) => (v === "" || v == null ? null : Number(v)))
+  .pipe(z.number().int().min(0).max(1_000_000_000_000).nullable());
 export const uuid = z.string().uuid();
 export const country = z.enum(ALL_COUNTRY_CODES as [string, ...string[]]);
-const optCountry = z.preprocess(emptyToNull, country.nullable());
+const optCountry = z.unknown().transform(emptyToNull).pipe(country.nullable());
 const list = (max: number, itemMax: number) =>
-  z.preprocess(
-    (v) => (typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean) : v ?? []),
-    z.array(z.string().trim().min(1).max(itemMax)).max(max),
-  );
-const optUrl = z.preprocess(
-  emptyToNull,
-  z.string().max(300).refine((v) => /^https?:\/\/[^\s]+$/i.test(v), "url").nullable(),
-);
+  z.unknown()
+    .transform((v) => (typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean) : v ?? []))
+    .pipe(z.array(z.string().trim().min(1).max(itemMax)).max(max));
+const optUrl = z.unknown()
+  .transform(emptyToNull)
+  .pipe(z.string().max(300).refine((v) => /^https?:\/\/[^\s]+$/i.test(v), "url").nullable());
 
 export const registerSchema = z.object({
   name: reqStr(2, 120),
@@ -52,15 +51,14 @@ export const profileSchema = z.object({
   website: optUrl,
   publicProfile: boolish,
   showName: boolish,
-  investorType: z.preprocess(emptyToNull, z.enum(INVESTOR_TYPES).nullable()),
+  investorType: z.unknown().transform(emptyToNull).pipe(z.enum(INVESTOR_TYPES).nullable()),
   investMinUsd: optInt,
   investMaxUsd: optInt,
   sectors: list(30, 60),
-  targetCountries: z.preprocess(
-    (v) => (typeof v === "string" ? v.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean) : v ?? []),
-    z.array(country).max(60),
-  ),
-  partnerType: z.preprocess(emptyToNull, z.enum(PARTNER_TYPES).nullable()),
+  targetCountries: z.unknown()
+    .transform((v) => (typeof v === "string" ? v.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean) : v ?? []))
+    .pipe(z.array(country).max(60)),
+  partnerType: z.unknown().transform(emptyToNull).pipe(z.enum(PARTNER_TYPES).nullable()),
   services: optStr(3000),
   capabilities: optStr(3000),
 });
@@ -74,7 +72,7 @@ export const inventionSchema = z.object({
   technicalSpecs: z.string().trim().max(8000).default(""),
   applicationField: optStr(200),
   keywords: z.string().trim().max(300).default(""),
-  domainId: z.preprocess(emptyToNull, uuid.nullable()),
+  domainId: z.unknown().transform(emptyToNull).pipe(uuid.nullable()),
   country,
   city: optStr(120),
   stage: z.enum(STAGES),
@@ -107,7 +105,7 @@ export const contactSchema = z.object({
 });
 export const verificationSchema = z.object({
   type: z.enum(VERIFICATION_TYPES),
-  inventionId: z.preprocess(emptyToNull, uuid.nullable()),
+  inventionId: z.unknown().transform(emptyToNull).pipe(uuid.nullable()),
   note: optStr(2000),
 });
 

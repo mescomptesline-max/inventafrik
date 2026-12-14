@@ -1,9 +1,8 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { sessions, users } from "@/db/schema";
 import { ApiError, authRoute, readJson } from "@/lib/api";
-import { destroyAllSessions } from "@/lib/auth";
 import { ROLES } from "@/lib/constants";
 import { parseId } from "@/lib/guards";
 import { audit, notify } from "@/lib/services";
@@ -15,6 +14,13 @@ const schema = z.object({
   role: z.enum(ROLES).optional(),
   text: z.string().trim().min(1).max(500).optional(),
 });
+
+// Legacy PostgreSQL route: revokes the target's PostgreSQL sessions (sessions.user_id).
+// It does NOT revoke D1 Worker sessions; porting admin user management to the Worker is a
+// later slice. Until then this only affects legacy accounts, exactly like the rest of this route.
+async function destroyAllSessions(userId: string) {
+  await db.delete(sessions).where(eq(sessions.userId, userId));
+}
 
 // Roles are re-checked server-side on every call: only an existing admin can ever grant a role.
 export const PATCH = authRoute(["admin"], async ({ req, user, params, ip }) => {
