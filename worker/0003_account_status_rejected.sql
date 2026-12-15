@@ -75,8 +75,10 @@ CREATE TABLE users_new_0003 (
   email_verified_at TEXT,
   phone_verified_at TEXT,
   last_login_at TEXT,
-  created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  CHECK (email IS NULL OR length(email) <= 254),
+  CHECK (phone_e164 IS NULL OR length(phone_e164) <= 20)
 );
 
 INSERT INTO users_new_0003 (
@@ -93,6 +95,10 @@ FROM users;
 DROP TABLE users;
 
 ALTER TABLE users_new_0003 RENAME TO users;
+
+-- Named index present on staging users (verified 2026-12-14); dropping the
+-- old table drops it, so recreate it.
+CREATE INDEX IF NOT EXISTS idx_users_status ON users(account_status);
 
 INSERT OR IGNORE INTO schema_migrations(version, name)
 VALUES ('0003', 'account_status_rejected');

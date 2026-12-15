@@ -1,5 +1,6 @@
 import { routeAuth } from "./auth.js";
 import { routeAdmin } from "./admin.js";
+import { routeInventions } from "./inventions.js";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "x-content-type-options": "nosniff" };
 
 function json(data, status = 200, extra = {}) {
@@ -36,6 +37,8 @@ const worker = {
     try {
       const authResponse = await routeAuth(request, env, url.pathname);
       if (authResponse) return authResponse;
+      const inventionsResponse = await routeInventions(request, env, url);
+      if (inventionsResponse) return inventionsResponse;
       const adminResponse = await routeAdmin(request, env, url);
       if (adminResponse) return adminResponse;
       if (request.method !== "GET" && request.method !== "HEAD") {
