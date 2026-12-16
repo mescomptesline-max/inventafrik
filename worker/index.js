@@ -3,6 +3,7 @@ import { routeAdmin } from "./admin.js";
 import { routeInventions } from "./inventions.js";
 import { routeMedia } from "./media.js";
 import { routeAdminPage } from "./admin-page.js";
+import { routePublicPage } from "./public-page.js";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "x-content-type-options": "nosniff" };
 
 function json(data, status = 200, extra = {}) {
@@ -39,6 +40,8 @@ const worker = {
     try {
       const adminPageResponse = routeAdminPage(request, url);
       if (adminPageResponse) return adminPageResponse;
+      const publicPageResponse = routePublicPage(request, url);
+      if (publicPageResponse) return publicPageResponse;
       const authResponse = await routeAuth(request, env, url.pathname);
       if (authResponse) return authResponse;
       const inventionsResponse = await routeInventions(request, env, url);
