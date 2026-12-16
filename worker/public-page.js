@@ -1,0 +1,1034 @@
+// Public + inventor interface (phase 12), served by the Worker itself at
+// GET /, /inscription, /connexion, /mon-espace (single-page app, same origin).
+//
+// No new endpoint, no migration: the page uses the existing JSON API
+// (catalogue, domains, register, login, /me, profile, my/inventions, media)
+// with the HttpOnly session cookie. Accounts start "pending" and need manual
+// admin approval before login (phase 8 rule); the page says so honestly.
+// Investor/partner space is deliberately minimal: matching is the next slice.
+//
+// Security mirrors /admin: strict CSP with per-response nonce, no-store,
+// noindex (staging), frame-ancestors 'none'. All API/user data is rendered
+// with textContent/createElement only — never innerHTML. The password is
+// sent once to the API and never stored.
+
+const STRINGS = {
+  fr: {
+    title: "InventAfrik — Inventeurs, investisseurs, partenaires",
+    home: "Accueil", catalogue: "Catalogue", login: "Se connecter", logout: "Déconnexion",
+    register: "S'inscrire", mySpace: "Mon espace", admin: "Admin",
+    heroTitle: "Les inventions africaines, connectées au monde.",
+    heroText: "Inventeurs, investisseurs et partenaires se rencontrent ici, partout en Afrique.",
+    roleInventor: "Inventeur", roleInvestor: "Investisseur", rolePartner: "Partenaire",
+    roleInventorText: "Présente ton invention, protège tes documents, sois publié après modération.",
+    roleInvestorText: "Découvre les inventions publiées et prépare tes prochains investissements.",
+    rolePartnerText: "Apporte ton expertise aux inventeurs de tout le continent.",
+    join: "Rejoindre",
+    searchPh: "Rechercher une invention…", allDomains: "Tous les domaines", search: "Rechercher",
+    loading: "Chargement…", emptyCatalogue: "Aucune invention publiée pour le moment.",
+    loadMore: "Charger plus", back: "Retour au catalogue",
+    summary: "Résumé", description: "Description complète", problem: "Problème", solution: "Solution",
+    registerTitle: "Créer mon compte",
+    registerNote: "Chaque compte est approuvé manuellement par l'administration avant la première connexion. Tu ne pourras pas te connecter tant que ton compte n'est pas approuvé.",
+    role: "Je suis…", name: "Nom complet", email: "E-mail", password: "Mot de passe",
+    passwordHint: "12 caractères minimum, lettres et chiffres.",
+    passwordConfirm: "Confirmer le mot de passe",
+    country: "Pays", chooseCountry: "Choisir un pays", city: "Ville (optionnel)",
+    organization: "Organisation (optionnel)", professionalTitle: "Titre professionnel (optionnel)",
+    investorType: "Type d'investisseur (optionnel)", partnerType: "Type de partenaire (optionnel)",
+    createAccount: "Envoyer ma demande",
+    registeredOk: "Demande reçue. Ton compte est en attente d'approbation manuelle : tu pourras te connecter dès qu'il sera approuvé.",
+    loginTitle: "Connexion", noAccount: "Pas encore de compte ? S'inscrire",
+    haveAccount: "Déjà un compte ? Se connecter",
+    pendingMsg: "Ton compte est en attente d'approbation manuelle. Tu pourras te connecter dès qu'il sera approuvé.",
+    suspendedMsg: "Ton compte est suspendu. Contacte l'administration.",
+    rejectedMsg: "Ta demande de compte n'a pas été approuvée.",
+    closedMsg: "Ce compte est fermé.",
+    hello: "Bonjour", profile: "Mon profil", saveProfile: "Enregistrer le profil",
+    biography: "Présentation (optionnel)",
+    matchingSoon: "La mise en relation avec les inventeurs arrive dans la prochaine étape. En attendant, explore le catalogue des inventions publiées.",
+    seeCatalogue: "Voir le catalogue",
+    myInventions: "Mes inventions", newInvention: "Nouvelle invention",
+    emptyMine: "Aucune invention ici pour le moment.",
+    statuses: { all: "Toutes", draft: "Brouillons", pending_review: "En modération", published: "Publiées", rejected: "Refusées" },
+    statusOne: { draft: "Brouillon", pending_review: "En modération", published: "Publiée", rejected: "Refusée", archived: "Archivée" },
+    edit: "Ouvrir", editorNew: "Nouvelle invention", editorEdit: "Mon invention",
+    fTitle: "Titre (3 à 160 caractères)", fSummary: "Résumé public (20 à 600 caractères)",
+    fDescription: "Description complète (50 à 10 000 caractères)",
+    fProblem: "Problème résolu (optionnel)", fSolution: "Ta solution (optionnel)",
+    fDomain: "Domaine", chooseDomain: "Choisir un domaine", fStage: "Stade",
+    chooseStage: "Choisir un stade",
+    stages: { concept: "Concept", prototype: "Prototype", tested: "Testé", market_ready: "Prêt pour le marché", commercialized: "Commercialisé" },
+    saveDraft: "Enregistrer le brouillon", saved: "Brouillon enregistré.",
+    deleteInvention: "Supprimer", confirmQ: "Confirmer ?", cancel: "Annuler",
+    media: "Photos et documents",
+    mediaHint: "Photos publiques : JPEG, PNG ou WebP, 5 Mo max. Documents privés : PDF ou image, 10 Mo max. 12 fichiers max par invention.",
+    mediaSaveFirst: "Enregistre d'abord le brouillon pour ajouter des photos et documents.",
+    publicPhoto: "Photo publique", privateDoc: "Document privé",
+    addFile: "Ajouter le fichier", noMedia: "Aucun fichier joint.",
+    openDoc: "Ouvrir", remove: "Retirer",
+    rejectionReason: "Motif du refus de la modération",
+    lockedPending: "En modération : modification verrouillée jusqu'à la décision.",
+    lockedPublished: "Publiée : modification verrouillée. Elle est visible dans le catalogue.",
+    warnTitle: "Avant de soumettre, lis bien :",
+    warnPublic: "Après publication, la description complète et les photos publiques seront visibles de tous, sans connexion.",
+    warnPrivate: "Les documents privés restent invisibles du public, mais l'administration peut les lire pour la modération.",
+    warnAck: "Je comprends et je soumets mon invention à la modération.",
+    submit: "Soumettre à la modération",
+    submittedOk: "Invention soumise. Elle apparaîtra au catalogue après validation de la modération.",
+    needSaveFirst: "Enregistre tes modifications avant de soumettre.",
+    done: "Fait.",
+    roles: { inventor: "Inventeur", investor: "Investisseur", partner: "Partenaire", admin: "Admin" },
+    fields: { title: "titre", summary: "résumé", description: "description", problem: "problème", solution: "solution", domainId: "domaine", countryCode: "pays", stage: "stade" },
+    errors: {
+      invalid_credentials: "E-mail ou mot de passe incorrect.",
+      too_many_attempts: "Trop de tentatives. Réessaie dans 15 minutes.",
+      unauthorized: "Session expirée. Reconnecte-toi.",
+      invalid_registration_data: "Vérifie les champs : nom, e-mail valide, rôle, mot de passe de 12 caractères minimum avec lettres et chiffres.",
+      email_already_registered: "Un compte existe déjà avec cet e-mail.",
+      password_mismatch: "Les mots de passe ne correspondent pas.",
+      invalid_invention_data: "Certains champs sont invalides",
+      invention_incomplete: "Pour soumettre, il faut compléter",
+      invention_locked: "Cette invention est verrouillée dans son statut actuel.",
+      invention_not_found: "Invention introuvable.",
+      invalid_status_transition: "Statut déjà changé. Liste actualisée.",
+      account_not_active: "Ton compte n'est pas actif.",
+      inventor_required: "Espace réservé aux inventeurs.",
+      unsupported_media_type: "Type de fichier refusé. Photos publiques : JPEG, PNG, WebP. Documents privés : PDF ou image.",
+      file_signature_mismatch: "Le contenu du fichier ne correspond pas à son type déclaré.",
+      file_too_large: "Fichier trop lourd (photo 5 Mo max, document 10 Mo max).",
+      empty_file: "Fichier vide.",
+      file_required: "Choisis un fichier.",
+      media_limit_reached: "Limite de 12 fichiers atteinte pour cette invention.",
+      rate_limited: "Trop d'envois. Réessaie dans quelques minutes.",
+      media_not_found: "Fichier introuvable.",
+      not_found: "Introuvable.",
+      network: "Réseau indisponible. Réessaie.",
+      generic: "Une erreur est survenue. Réessaie.",
+    },
+  },
+  en: {
+    title: "InventAfrik — Inventors, investors, partners",
+    home: "Home", catalogue: "Catalogue", login: "Sign in", logout: "Sign out",
+    register: "Sign up", mySpace: "My space", admin: "Admin",
+    heroTitle: "African inventions, connected to the world.",
+    heroText: "Inventors, investors and partners meet here, across Africa.",
+    roleInventor: "Inventor", roleInvestor: "Investor", rolePartner: "Partner",
+    roleInventorText: "Present your invention, protect your documents, get published after moderation.",
+    roleInvestorText: "Discover published inventions and prepare your next investments.",
+    rolePartnerText: "Bring your expertise to inventors across the continent.",
+    join: "Join",
+    searchPh: "Search an invention…", allDomains: "All domains", search: "Search",
+    loading: "Loading…", emptyCatalogue: "No published invention yet.",
+    loadMore: "Load more", back: "Back to catalogue",
+    summary: "Summary", description: "Full description", problem: "Problem", solution: "Solution",
+    registerTitle: "Create my account",
+    registerNote: "Every account is manually approved by the administration before the first sign-in. You will not be able to sign in until your account is approved.",
+    role: "I am…", name: "Full name", email: "Email", password: "Password",
+    passwordHint: "At least 12 characters, letters and digits.",
+    passwordConfirm: "Confirm password",
+    country: "Country", chooseCountry: "Choose a country", city: "City (optional)",
+    organization: "Organisation (optional)", professionalTitle: "Professional title (optional)",
+    investorType: "Investor type (optional)", partnerType: "Partner type (optional)",
+    createAccount: "Send my request",
+    registeredOk: "Request received. Your account is awaiting manual approval: you will be able to sign in once it is approved.",
+    loginTitle: "Sign in", noAccount: "No account yet? Sign up",
+    haveAccount: "Already have an account? Sign in",
+    pendingMsg: "Your account is awaiting manual approval. You will be able to sign in once it is approved.",
+    suspendedMsg: "Your account is suspended. Contact the administration.",
+    rejectedMsg: "Your account request was not approved.",
+    closedMsg: "This account is closed.",
+    hello: "Hello", profile: "My profile", saveProfile: "Save profile",
+    biography: "About (optional)",
+    matchingSoon: "Matching with inventors comes in the next step. Meanwhile, explore the catalogue of published inventions.",
+    seeCatalogue: "See the catalogue",
+    myInventions: "My inventions", newInvention: "New invention",
+    emptyMine: "No invention here yet.",
+    statuses: { all: "All", draft: "Drafts", pending_review: "In moderation", published: "Published", rejected: "Rejected" },
+    statusOne: { draft: "Draft", pending_review: "In moderation", published: "Published", rejected: "Rejected", archived: "Archived" },
+    edit: "Open", editorNew: "New invention", editorEdit: "My invention",
+    fTitle: "Title (3 to 160 characters)", fSummary: "Public summary (20 to 600 characters)",
+    fDescription: "Full description (50 to 10,000 characters)",
+    fProblem: "Problem solved (optional)", fSolution: "Your solution (optional)",
+    fDomain: "Domain", chooseDomain: "Choose a domain", fStage: "Stage",
+    chooseStage: "Choose a stage",
+    stages: { concept: "Concept", prototype: "Prototype", tested: "Tested", market_ready: "Market ready", commercialized: "Commercialized" },
+    saveDraft: "Save draft", saved: "Draft saved.",
+    deleteInvention: "Delete", confirmQ: "Confirm?", cancel: "Cancel",
+    media: "Photos and documents",
+    mediaHint: "Public photos: JPEG, PNG or WebP, 5 MB max. Private documents: PDF or image, 10 MB max. 12 files max per invention.",
+    mediaSaveFirst: "Save the draft first to add photos and documents.",
+    publicPhoto: "Public photo", privateDoc: "Private document",
+    addFile: "Add file", noMedia: "No file attached.",
+    openDoc: "Open", remove: "Remove",
+    rejectionReason: "Moderation rejection reason",
+    lockedPending: "In moderation: editing locked until the decision.",
+    lockedPublished: "Published: editing locked. It is visible in the catalogue.",
+    warnTitle: "Before submitting, read carefully:",
+    warnPublic: "After publication, the full description and public photos will be visible to everyone, without sign-in.",
+    warnPrivate: "Private documents stay hidden from the public, but the administration can read them for moderation.",
+    warnAck: "I understand and I submit my invention to moderation.",
+    submit: "Submit to moderation",
+    submittedOk: "Invention submitted. It will appear in the catalogue after moderation approval.",
+    needSaveFirst: "Save your changes before submitting.",
+    done: "Done.",
+    roles: { inventor: "Inventor", investor: "Investor", partner: "Partner", admin: "Admin" },
+    fields: { title: "title", summary: "summary", description: "description", problem: "problem", solution: "solution", domainId: "domain", countryCode: "country", stage: "stage" },
+    errors: {
+      invalid_credentials: "Wrong email or password.",
+      too_many_attempts: "Too many attempts. Try again in 15 minutes.",
+      unauthorized: "Session expired. Sign in again.",
+      invalid_registration_data: "Check the fields: name, valid email, role, password of at least 12 characters with letters and digits.",
+      email_already_registered: "An account already exists with this email.",
+      password_mismatch: "Passwords do not match.",
+      invalid_invention_data: "Some fields are invalid",
+      invention_incomplete: "To submit, complete",
+      invention_locked: "This invention is locked in its current status.",
+      invention_not_found: "Invention not found.",
+      invalid_status_transition: "Status already changed. List refreshed.",
+      account_not_active: "Your account is not active.",
+      inventor_required: "Inventor space only.",
+      unsupported_media_type: "File type refused. Public photos: JPEG, PNG, WebP. Private documents: PDF or image.",
+      file_signature_mismatch: "File content does not match its declared type.",
+      file_too_large: "File too large (photo 5 MB max, document 10 MB max).",
+      empty_file: "Empty file.",
+      file_required: "Choose a file.",
+      media_limit_reached: "Limit of 12 files reached for this invention.",
+      rate_limited: "Too many uploads. Try again in a few minutes.",
+      media_not_found: "File not found.",
+      not_found: "Not found.",
+      network: "Network unavailable. Try again.",
+      generic: "Something went wrong. Try again.",
+    },
+  },
+};
+
+// African countries (ISO code, FR name, EN name) for the country selects.
+const COUNTRIES = "DZ:Algérie:Algeria;AO:Angola:Angola;BJ:Bénin:Benin;BW:Botswana:Botswana;BF:Burkina Faso:Burkina Faso;BI:Burundi:Burundi;CV:Cabo Verde:Cabo Verde;CM:Cameroun:Cameroon;CF:Centrafrique:Central African Republic;TD:Tchad:Chad;KM:Comores:Comoros;CG:Congo:Congo;CD:RD Congo:DR Congo;CI:Côte d'Ivoire:Ivory Coast;DJ:Djibouti:Djibouti;EG:Égypte:Egypt;GQ:Guinée équatoriale:Equatorial Guinea;ER:Érythrée:Eritrea;SZ:Eswatini:Eswatini;ET:Éthiopie:Ethiopia;GA:Gabon:Gabon;GM:Gambie:Gambia;GH:Ghana:Ghana;GN:Guinée:Guinea;GW:Guinée-Bissau:Guinea-Bissau;KE:Kenya:Kenya;LS:Lesotho:Lesotho;LR:Libéria:Liberia;LY:Libye:Libya;MG:Madagascar:Madagascar;MW:Malawi:Malawi;ML:Mali:Mali;MR:Mauritanie:Mauritania;MU:Maurice:Mauritius;MA:Maroc:Morocco;MZ:Mozambique:Mozambique;NA:Namibie:Namibia;NE:Niger:Niger;NG:Nigéria:Nigeria;RW:Rwanda:Rwanda;ST:Sao Tomé-et-Principe:Sao Tome and Principe;SN:Sénégal:Senegal;SC:Seychelles:Seychelles;SL:Sierra Leone:Sierra Leone;SO:Somalie:Somalia;ZA:Afrique du Sud:South Africa;SS:Soudan du Sud:South Sudan;SD:Soudan:Sudan;TZ:Tanzanie:Tanzania;TG:Togo:Togo;TN:Tunisie:Tunisia;UG:Ouganda:Uganda;ZM:Zambie:Zambia;ZW:Zimbabwe:Zimbabwe";
+
+function pageHtml(nonce) {
+  const strings = JSON.stringify(STRINGS).replace(/</g, "\\u003c");
+  const countries = JSON.stringify(COUNTRIES);
+  return `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>InventAfrik</title>
+<style nonce="${nonce}">
+:root{--ink:#14213d;--gold:#b8860b;--bg:#f6f4ef;--card:#fff;--muted:#5b6577;--line:#e3ded2;--ok:#157347;--bad:#b02a37;--navy:#0b1f3a}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header .brand{font-weight:800;font-size:18px;cursor:pointer}header .brand span{color:#e8c15a}
+header .spacer{flex:1}
+button{font:inherit;border:0;border-radius:10px;padding:12px 16px;min-height:48px;cursor:pointer;background:#e9e4d8;color:var(--ink);font-weight:600}
+button.primary{background:var(--gold);color:#fff}button.ok{background:var(--ok);color:#fff}button.bad{background:var(--bad);color:#fff}
+button.ghost{background:transparent;color:#fff;border:1px solid #ffffff66;min-height:40px;padding:8px 12px}
+button:disabled{opacity:.5}
+main{max-width:680px;margin:0 auto;padding:16px}
+.hero{background:var(--navy);color:#fff;border-radius:16px;padding:26px 20px;margin:0 0 14px}
+.hero h1{font-size:25px;line-height:1.25;margin:0 0 8px}.hero p{margin:0;color:#d8e0ee}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 12px}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input,textarea,select{width:100%;padding:13px;border:1px solid #c9c2b2;border-radius:10px;font-size:16px;font:inherit;background:#fff}
+input[type=checkbox]{width:auto;transform:scale(1.3);margin-right:10px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.chips button{min-height:44px;padding:9px 14px;border-radius:999px}
+.chips button[aria-selected="true"]{background:var(--gold);color:#fff}
+.name{font-weight:700;font-size:17px;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:14px;margin-top:3px;overflow-wrap:anywhere}
+.badge{display:inline-block;background:#efe7d2;color:#6b5200;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;margin:6px 6px 0 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.actions button{flex:1;min-width:130px}
+.msg{border-radius:10px;padding:12px 14px;margin:0 0 12px;font-weight:600}
+.msg.err{background:#fbe9eb;color:var(--bad)}.msg.ok{background:#e6f4ec;color:var(--ok)}.msg.info{background:#fdf3d7;color:#6b5200}
+.empty{color:var(--muted);text-align:center;padding:28px 8px}
+h2{font-size:19px;margin:6px 0 8px}h3{font-size:15px;margin:16px 0 4px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+p.body{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}
+img.photo{width:100%;border-radius:10px;margin-top:8px;display:block}
+a.doc{display:block;margin-top:8px;color:var(--gold);font-weight:700;overflow-wrap:anywhere}
+.warn{background:#fdf3d7;border:1px solid #e8c15a;border-radius:12px;padding:14px;margin-top:16px}
+.warn p{margin:6px 0}.ack{display:flex;align-items:flex-start;gap:4px;font-weight:600;margin-top:12px}
+.searchrow{display:flex;gap:8px;flex-wrap:wrap}.searchrow input{flex:2;min-width:170px}.searchrow select{flex:1;min-width:150px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand" id="brand">Invent<span>Afrik</span></div>
+  <div class="spacer"></div>
+  <button id="navCatalogue" class="ghost" type="button"></button>
+  <button id="navSpace" class="ghost hidden" type="button"></button>
+  <button id="navAdmin" class="ghost hidden" type="button"></button>
+  <button id="navLogin" class="ghost hidden" type="button"></button>
+  <button id="navRegister" class="ghost hidden" type="button"></button>
+  <button id="navLogout" class="ghost hidden" type="button"></button>
+  <button id="langBtn" class="ghost" type="button">EN</button>
+</header>
+<main>
+  <div id="msg" class="msg hidden" role="status"></div>
+  <div id="view"></div>
+</main>
+<script nonce="${nonce}">
+"use strict";
+var STR = ${strings};
+var COUNTRIES = ${countries}.split(";").map(function (s) { var p = s.split(":"); return { code: p[0], fr: p[1], en: p[2] }; });
+var lang = "fr";
+try { lang = localStorage.getItem("inventafrik-lang") === "en" ? "en" : "fr"; } catch (e) {}
+var state = {
+  me: null, view: "home", regRole: "inventor", domains: [],
+  cat: { page: 1, pages: 1, items: [], q: "", domain: "" },
+  mine: { status: "all", page: 1, pages: 1, items: [] },
+  editing: null, media: [], dirty: false
+};
+function t(key) { return STR[lang][key] || key; }
+function el(tag, cls, text) {
+  var node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+function showMsg(text, kind) {
+  var box = document.getElementById("msg");
+  box.textContent = text || "";
+  box.className = "msg " + (kind || "err") + (text ? "" : " hidden");
+  if (text) window.scrollTo(0, 0);
+}
+function errText(data) {
+  var code = data && data.error;
+  var base = STR[lang].errors[code] || STR[lang].errors.generic;
+  if (data && data.fields) {
+    var names = Object.keys(data.fields).map(function (f) { return STR[lang].fields[f] || f; });
+    if (names.length) base += " : " + names.join(", ") + ".";
+  }
+  return base;
+}
+async function api(path, options) {
+  var res;
+  try {
+    res = await fetch(path, Object.assign({ credentials: "same-origin", headers: { "content-type": "application/json" } }, options || {}));
+  } catch (e) { throw { error: "network" }; }
+  var data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw (data || { error: "generic" });
+  return data;
+}
+async function apiForm(path, formData) {
+  var res;
+  try {
+    res = await fetch(path, { method: "POST", credentials: "same-origin", body: formData });
+  } catch (e) { throw { error: "network" }; }
+  var data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw (data || { error: "generic" });
+  return data;
+}
+function countryName(code) {
+  var found = COUNTRIES.filter(function (c) { return c.code === code; })[0];
+  return found ? found[lang] : (code || "");
+}
+function countrySelect(value, allowEmpty) {
+  var sel = document.createElement("select");
+  if (allowEmpty) {
+    var empty = el("option", "", t("chooseCountry")); empty.value = ""; sel.appendChild(empty);
+  }
+  COUNTRIES.slice().sort(function (a, b) { return a[lang].localeCompare(b[lang]); }).forEach(function (c) {
+    var o = el("option", "", c[lang]); o.value = c.code;
+    if (c.code === value) o.selected = true;
+    sel.appendChild(o);
+  });
+  return sel;
+}
+function field(labelText, input) {
+  var wrap = el("div");
+  wrap.appendChild(el("label", "", labelText));
+  wrap.appendChild(input);
+  return wrap;
+}
+function textInput(value, type, maxLength) {
+  var input = document.createElement("input");
+  input.type = type || "text";
+  if (value) input.value = value;
+  if (maxLength) input.maxLength = maxLength;
+  return input;
+}
+function textArea(value, rows, maxLength) {
+  var area = document.createElement("textarea");
+  area.rows = rows || 4;
+  if (value) area.value = value;
+  if (maxLength) area.maxLength = maxLength;
+  return area;
+}
+function actionButton(label, cls, run) {
+  var b = el("button", cls, label);
+  b.type = "button";
+  b.onclick = run;
+  return b;
+}
+function confirmButton(label, cls, run) {
+  var b = el("button", cls, label);
+  b.type = "button";
+  function arm() {
+    var original = b.textContent;
+    b.textContent = t("confirmQ") + " " + original;
+    var cancel = el("button", "", t("cancel")); cancel.type = "button";
+    b.parentNode.appendChild(cancel);
+    b.onclick = function () { b.disabled = true; cancel.remove(); run(); };
+    cancel.onclick = function () { cancel.remove(); b.textContent = original; b.onclick = arm; };
+  }
+  b.onclick = arm;
+  return b;
+}
+function applyStatic() {
+  document.documentElement.lang = lang;
+  document.title = t("title");
+  document.getElementById("langBtn").textContent = lang === "fr" ? "EN" : "FR";
+  document.getElementById("navCatalogue").textContent = t("catalogue");
+  document.getElementById("navSpace").textContent = t("mySpace");
+  document.getElementById("navAdmin").textContent = t("admin");
+  document.getElementById("navLogin").textContent = t("login");
+  document.getElementById("navRegister").textContent = t("register");
+  document.getElementById("navLogout").textContent = t("logout");
+  var logged = Boolean(state.me);
+  var isAdmin = logged && (state.me.roles || []).indexOf("admin") !== -1;
+  document.getElementById("navSpace").className = "ghost" + (logged ? "" : " hidden");
+  document.getElementById("navAdmin").className = "ghost" + (isAdmin ? "" : " hidden");
+  document.getElementById("navLogout").className = "ghost" + (logged ? "" : " hidden");
+  document.getElementById("navLogin").className = "ghost" + (logged ? " hidden" : "");
+  document.getElementById("navRegister").className = "ghost" + (logged ? " hidden" : "");
+}
+function go(view) {
+  state.view = view;
+  showMsg("");
+  applyStatic();
+  if (view === "home") renderHome();
+  else if (view === "register") renderRegister();
+  else if (view === "login") renderLogin();
+  else if (view === "space") renderSpace();
+  window.scrollTo(0, 0);
+}
+async function loadDomains() {
+  if (state.domains.length) return;
+  try {
+    var data = await api("/api/v1/domains");
+    state.domains = data.data || [];
+  } catch (e) { state.domains = []; }
+}
+function domainName(inv) { return lang === "fr" ? inv.domainFr : inv.domainEn; }
+function inventionMeta(inv) {
+  return [domainName(inv), countryName(inv.countryCode), STR[lang].stages[inv.stage] || inv.stage]
+    .filter(Boolean).join(" · ");
+}
+// ---------- Home / catalogue ----------
+async function renderHome() {
+  var view = document.getElementById("view");
+  view.textContent = "";
+  var hero = el("section", "hero");
+  hero.appendChild(el("h1", "", t("heroTitle")));
+  hero.appendChild(el("p", "", t("heroText")));
+  view.appendChild(hero);
+  if (!state.me) {
+    [["inventor", "roleInventor", "roleInventorText"], ["investor", "roleInvestor", "roleInvestorText"], ["partner", "rolePartner", "rolePartnerText"]]
+      .forEach(function (r) {
+        var card = el("div", "card");
+        card.appendChild(el("div", "name", t(r[1])));
+        card.appendChild(el("p", "body", t(r[2])));
+        var actions = el("div", "actions");
+        actions.appendChild(actionButton(t("join") + " — " + t(r[1]), "primary", function () {
+          state.regRole = r[0]; go("register");
+        }));
+        card.appendChild(actions);
+        view.appendChild(card);
+      });
+  }
+  var catCard = el("div", "card");
+  catCard.appendChild(el("h2", "", t("catalogue")));
+  var row = el("div", "searchrow");
+  var q = textInput(state.cat.q, "search", 100);
+  q.placeholder = t("searchPh");
+  var domainSel = document.createElement("select");
+  var all = el("option", "", t("allDomains")); all.value = ""; domainSel.appendChild(all);
+  row.appendChild(q); row.appendChild(domainSel);
+  catCard.appendChild(row);
+  var searchActions = el("div", "actions");
+  searchActions.appendChild(actionButton(t("search"), "primary", function () {
+    state.cat.q = q.value.trim(); state.cat.domain = domainSel.value; loadCatalogue(true);
+  }));
+  catCard.appendChild(searchActions);
+  var list = el("div"); list.id = "catList";
+  catCard.appendChild(list);
+  var moreActions = el("div", "actions");
+  var more = actionButton(t("loadMore"), "", function () { state.cat.page += 1; loadCatalogue(false); });
+  more.id = "catMore"; more.className = "hidden";
+  moreActions.appendChild(more);
+  catCard.appendChild(moreActions);
+  view.appendChild(catCard);
+  await loadDomains();
+  state.domains.forEach(function (d) {
+    var o = el("option", "", lang === "fr" ? d.nameFr : d.nameEn);
+    o.value = d.slug;
+    if (d.slug === state.cat.domain) o.selected = true;
+    domainSel.appendChild(o);
+  });
+  loadCatalogue(true);
+}
+function renderCatalogue() {
+  var list = document.getElementById("catList");
+  if (!list) return;
+  list.textContent = "";
+  if (!state.cat.items.length) list.appendChild(el("div", "empty", t("emptyCatalogue")));
+  state.cat.items.forEach(function (inv) {
+    var card = el("div", "card");
+    card.appendChild(el("div", "name", inv.title));
+    var meta = inventionMeta(inv);
+    if (meta) card.appendChild(el("div", "meta", meta));
+    card.appendChild(el("p", "body", inv.summary || ""));
+    var actions = el("div", "actions");
+    actions.appendChild(actionButton(t("description"), "primary", function () { openPublicInvention(inv.slug); }));
+    card.appendChild(actions);
+    list.appendChild(card);
+  });
+  var more = document.getElementById("catMore");
+  if (more) more.className = state.cat.page < state.cat.pages ? "" : "hidden";
+}
+async function loadCatalogue(reset) {
+  if (reset) { state.cat.page = 1; state.cat.items = []; }
+  var list = document.getElementById("catList");
+  if (reset && list) { list.textContent = ""; list.appendChild(el("div", "empty", t("loading"))); }
+  var params = ["page=" + state.cat.page, "limit=12"];
+  if (state.cat.q.length >= 2) params.push("q=" + encodeURIComponent(state.cat.q));
+  if (state.cat.domain) params.push("domain=" + encodeURIComponent(state.cat.domain));
+  try {
+    var data = await api("/api/v1/inventions?" + params.join("&"));
+    state.cat.items = state.cat.items.concat(data.data || []);
+    state.cat.pages = (data.meta && data.meta.pages) || 1;
+    renderCatalogue();
+  } catch (e) { showMsg(errText(e)); renderCatalogue(); }
+}
+async function openPublicInvention(slug) {
+  showMsg("");
+  var view = document.getElementById("view");
+  view.textContent = "";
+  view.appendChild(el("div", "empty", t("loading")));
+  try {
+    var data = await api("/api/v1/inventions/" + encodeURIComponent(slug));
+    var inv = data.data;
+    view.textContent = "";
+    var card = el("div", "card");
+    card.appendChild(el("h2", "", inv.title));
+    var meta = inventionMeta(inv);
+    if (meta) card.appendChild(el("div", "meta", meta));
+    (inv.media || []).forEach(function (m) {
+      if (m.mime && m.mime.indexOf("image/") === 0) {
+        var img = document.createElement("img");
+        img.className = "photo"; img.alt = m.filename || inv.title; img.loading = "lazy";
+        img.src = "/api/v1/media/" + encodeURIComponent(m.id) + "/content";
+        card.appendChild(img);
+      }
+    });
+    [["summary", inv.summary], ["description", inv.description], ["problem", inv.problem], ["solution", inv.solution]]
+      .forEach(function (pair) {
+        if (!pair[1]) return;
+        card.appendChild(el("h3", "", t(pair[0])));
+        card.appendChild(el("p", "body", pair[1]));
+      });
+    var actions = el("div", "actions");
+    actions.appendChild(actionButton(t("back"), "", function () { go("home"); }));
+    card.appendChild(actions);
+    view.appendChild(card);
+    window.scrollTo(0, 0);
+  } catch (e) { showMsg(errText(e)); go("home"); }
+}
+// ---------- Register / login ----------
+function renderRegister() {
+  var view = document.getElementById("view");
+  view.textContent = "";
+  var card = el("div", "card");
+  card.appendChild(el("h2", "", t("registerTitle")));
+  var note = el("div", "msg info", t("registerNote"));
+  card.appendChild(note);
+  var roleSel = document.createElement("select");
+  [["inventor", "roleInventor"], ["investor", "roleInvestor"], ["partner", "rolePartner"]].forEach(function (r) {
+    var o = el("option", "", t(r[1])); o.value = r[0];
+    if (r[0] === state.regRole) o.selected = true;
+    roleSel.appendChild(o);
+  });
+  card.appendChild(field(t("role"), roleSel));
+  var name = textInput("", "text", 120); name.autocomplete = "name";
+  card.appendChild(field(t("name"), name));
+  var email = textInput("", "email", 254); email.autocomplete = "email"; email.inputMode = "email";
+  card.appendChild(field(t("email"), email));
+  var country = countrySelect("", true);
+  card.appendChild(field(t("country"), country));
+  var city = textInput("", "text", 100);
+  card.appendChild(field(t("city"), city));
+  var organization = textInput("", "text", 160);
+  card.appendChild(field(t("organization"), organization));
+  var extra = textInput("", "text", 120);
+  var extraWrap = field(t("professionalTitle"), extra);
+  card.appendChild(extraWrap);
+  function syncExtra() {
+    var label = roleSel.value === "inventor" ? t("professionalTitle")
+      : roleSel.value === "investor" ? t("investorType") : t("partnerType");
+    extraWrap.firstChild.textContent = label;
+  }
+  roleSel.onchange = syncExtra; syncExtra();
+  var password = textInput("", "password", 200); password.autocomplete = "new-password";
+  card.appendChild(field(t("password") + " — " + t("passwordHint"), password));
+  var confirm = textInput("", "password", 200); confirm.autocomplete = "new-password";
+  card.appendChild(field(t("passwordConfirm"), confirm));
+  var actions = el("div", "actions");
+  var submit = actionButton(t("createAccount"), "primary", async function () {
+    showMsg("");
+    if (password.value !== confirm.value) { showMsg(STR[lang].errors.password_mismatch); return; }
+    submit.disabled = true;
+    var body = {
+      role: roleSel.value, name: name.value.trim(), email: email.value.trim(),
+      password: password.value, countryCode: country.value || undefined,
+      city: city.value.trim() || undefined, organization: organization.value.trim() || undefined,
+      locale: lang
+    };
+    if (roleSel.value === "inventor") body.professionalTitle = extra.value.trim() || undefined;
+    if (roleSel.value === "investor") body.investorType = extra.value.trim() || undefined;
+    if (roleSel.value === "partner") body.partnerType = extra.value.trim() || undefined;
+    try {
+      await api("/api/v1/auth/register", { method: "POST", body: JSON.stringify(body) });
+      password.value = ""; confirm.value = "";
+      go("login");
+      showMsg(t("registeredOk"), "ok");
+    } catch (e) { showMsg(errText(e)); }
+    submit.disabled = false;
+  });
+  actions.appendChild(submit);
+  card.appendChild(actions);
+  var alt = el("div", "actions");
+  alt.appendChild(actionButton(t("haveAccount"), "", function () { go("login"); }));
+  card.appendChild(alt);
+  view.appendChild(card);
+}
+function renderLogin() {
+  var view = document.getElementById("view");
+  view.textContent = "";
+  var card = el("div", "card");
+  card.appendChild(el("h2", "", t("loginTitle")));
+  var email = textInput("", "email", 254); email.autocomplete = "email"; email.inputMode = "email";
+  card.appendChild(field(t("email"), email));
+  var password = textInput("", "password", 200); password.autocomplete = "current-password";
+  card.appendChild(field(t("password"), password));
+  var actions = el("div", "actions");
+  var submit = actionButton(t("login"), "primary", async function () {
+    showMsg("");
+    submit.disabled = true;
+    try {
+      await api("/api/v1/auth/login", { method: "POST", body: JSON.stringify({
+        email: email.value.trim(), password: password.value
+      }) });
+      password.value = "";
+      await checkSession();
+      if (state.me) go("space");
+    } catch (e) {
+      if (e && e.error === "account_pending_or_suspended") {
+        var msg = e.status === "pending" ? t("pendingMsg")
+          : e.status === "suspended" ? t("suspendedMsg")
+          : e.status === "rejected" ? t("rejectedMsg") : t("closedMsg");
+        showMsg(msg, "info");
+      } else showMsg(errText(e));
+    }
+    submit.disabled = false;
+  });
+  actions.appendChild(submit);
+  card.appendChild(actions);
+  password.addEventListener("keydown", function (e) { if (e.key === "Enter") submit.click(); });
+  var alt = el("div", "actions");
+  alt.appendChild(actionButton(t("noAccount"), "", function () { go("register"); }));
+  card.appendChild(alt);
+  view.appendChild(card);
+}
+// ---------- Space ----------
+function isInventor() {
+  var roles = (state.me && state.me.roles) || [];
+  return roles.indexOf("inventor") !== -1 || roles.indexOf("admin") !== -1;
+}
+async function renderSpace() {
+  if (!state.me) { go("login"); return; }
+  var view = document.getElementById("view");
+  view.textContent = "";
+  var hello = el("div", "card");
+  hello.appendChild(el("h2", "", t("hello") + " " + (state.me.name || "") + " — " + (STR[lang].roles[state.me.role] || state.me.role)));
+  view.appendChild(hello);
+  if (isInventor()) {
+    var mineCard = el("div", "card");
+    mineCard.appendChild(el("h2", "", t("myInventions")));
+    var chips = el("div", "chips"); chips.id = "mineChips";
+    mineCard.appendChild(chips);
+    var list = el("div"); list.id = "mineList";
+    mineCard.appendChild(list);
+    var actions = el("div", "actions");
+    actions.appendChild(actionButton(t("newInvention"), "primary", function () { openEditor(null); }));
+    var more = actionButton(t("loadMore"), "", function () { state.mine.page += 1; loadMine(false); });
+    more.id = "mineMore"; more.className = "hidden";
+    actions.appendChild(more);
+    mineCard.appendChild(actions);
+    view.appendChild(mineCard);
+    renderMineChips();
+    loadMine(true);
+  } else {
+    var soon = el("div", "card");
+    soon.appendChild(el("p", "body", t("matchingSoon")));
+    var soonActions = el("div", "actions");
+    soonActions.appendChild(actionButton(t("seeCatalogue"), "primary", function () { go("home"); }));
+    soon.appendChild(soonActions);
+    view.appendChild(soon);
+  }
+  view.appendChild(await profileCard());
+}
+function renderMineChips() {
+  var wrap = document.getElementById("mineChips");
+  if (!wrap) return;
+  wrap.textContent = "";
+  ["all", "draft", "pending_review", "published", "rejected"].forEach(function (status) {
+    var b = el("button", "", STR[lang].statuses[status]);
+    b.type = "button";
+    b.setAttribute("aria-selected", state.mine.status === status ? "true" : "false");
+    b.onclick = function () { state.mine.status = status; renderMineChips(); loadMine(true); };
+    wrap.appendChild(b);
+  });
+}
+function renderMine() {
+  var list = document.getElementById("mineList");
+  if (!list) return;
+  list.textContent = "";
+  if (!state.mine.items.length) list.appendChild(el("div", "empty", t("emptyMine")));
+  state.mine.items.forEach(function (inv) {
+    var card = el("div", "card");
+    card.appendChild(el("div", "name", inv.title));
+    var meta = inventionMeta(inv);
+    if (meta) card.appendChild(el("div", "meta", meta));
+    card.appendChild(el("span", "badge", STR[lang].statusOne[inv.status] || inv.status));
+    if (inv.status === "rejected" && inv.moderationNote) {
+      card.appendChild(el("h3", "", t("rejectionReason")));
+      card.appendChild(el("p", "body", inv.moderationNote));
+    }
+    var actions = el("div", "actions");
+    actions.appendChild(actionButton(t("edit"), "primary", function () { openEditor(inv); }));
+    card.appendChild(actions);
+    list.appendChild(card);
+  });
+  var more = document.getElementById("mineMore");
+  if (more) more.className = state.mine.page < state.mine.pages ? "" : "hidden";
+}
+async function loadMine(reset) {
+  if (reset) { state.mine.page = 1; state.mine.items = []; }
+  var list = document.getElementById("mineList");
+  if (reset && list) { list.textContent = ""; list.appendChild(el("div", "empty", t("loading"))); }
+  try {
+    var data = await api("/api/v1/my/inventions?status=" + state.mine.status + "&page=" + state.mine.page + "&limit=25");
+    state.mine.items = state.mine.items.concat(data.data || []);
+    state.mine.pages = (data.meta && data.meta.pages) || 1;
+    renderMine();
+  } catch (e) {
+    if (e && e.error === "unauthorized") { state.me = null; go("login"); showMsg(errText(e)); return; }
+    showMsg(errText(e)); renderMine();
+  }
+}
+async function profileCard() {
+  var card = el("div", "card");
+  card.appendChild(el("h2", "", t("profile")));
+  var name = textInput(state.me.name || "", "text", 120);
+  card.appendChild(field(t("name"), name));
+  var country = countrySelect("", true);
+  card.appendChild(field(t("country"), country));
+  var city = textInput("", "text", 100);
+  card.appendChild(field(t("city"), city));
+  var organization = textInput("", "text", 160);
+  card.appendChild(field(t("organization"), organization));
+  var biography = textArea("", 3, 2000);
+  card.appendChild(field(t("biography"), biography));
+  try {
+    var data = await api("/api/v1/profile");
+    var p = data.data || {};
+    if (p.name) name.value = p.name;
+    if (p.countryCode) country.value = p.countryCode;
+    if (p.city) city.value = p.city;
+    if (p.organization) organization.value = p.organization;
+    if (p.biography) biography.value = p.biography;
+    card.dataset.website = p.website || "";
+    card.dataset.professionalTitle = p.professionalTitle || "";
+  } catch (e) { /* profile stays editable with session data */ }
+  var actions = el("div", "actions");
+  actions.appendChild(actionButton(t("saveProfile"), "primary", async function () {
+    showMsg("");
+    try {
+      await api("/api/v1/profile", { method: "PATCH", body: JSON.stringify({
+        name: name.value.trim(), countryCode: country.value || undefined,
+        city: city.value.trim() || undefined, organization: organization.value.trim() || undefined,
+        biography: biography.value.trim() || undefined, locale: lang,
+        website: card.dataset.website || undefined,
+        professionalTitle: card.dataset.professionalTitle || undefined
+      }) });
+      if (state.me) state.me.name = name.value.trim();
+      showMsg(t("done"), "ok");
+    } catch (e) { showMsg(errText(e)); }
+  }));
+  card.appendChild(actions);
+  return card;
+}
+// ---------- Invention editor ----------
+async function openEditor(inv) {
+  showMsg("");
+  await loadDomains();
+  state.editing = inv;
+  state.media = [];
+  state.dirty = false;
+  var locked = inv && (inv.status === "pending_review" || inv.status === "published");
+  var view = document.getElementById("view");
+  view.textContent = "";
+  var card = el("div", "card");
+  card.appendChild(el("h2", "", inv ? t("editorEdit") : t("editorNew")));
+  if (inv) card.appendChild(el("span", "badge", STR[lang].statusOne[inv.status] || inv.status));
+  if (inv && inv.status === "rejected" && inv.moderationNote) {
+    card.appendChild(el("h3", "", t("rejectionReason")));
+    card.appendChild(el("p", "body", inv.moderationNote));
+  }
+  if (locked) {
+    card.appendChild(el("div", "msg info", inv.status === "pending_review" ? t("lockedPending") : t("lockedPublished")));
+  }
+  var title = textInput(inv ? inv.title : "", "text", 160);
+  card.appendChild(field(t("fTitle"), title));
+  var summary = textArea(inv ? inv.summary : "", 3, 600);
+  card.appendChild(field(t("fSummary"), summary));
+  var description = textArea(inv ? inv.description : "", 7, 10000);
+  card.appendChild(field(t("fDescription"), description));
+  var problem = textArea(inv ? inv.problem : "", 3, 5000);
+  card.appendChild(field(t("fProblem"), problem));
+  var solution = textArea(inv ? inv.solution : "", 3, 5000);
+  card.appendChild(field(t("fSolution"), solution));
+  var domainSel = document.createElement("select");
+  var noDomain = el("option", "", t("chooseDomain")); noDomain.value = ""; domainSel.appendChild(noDomain);
+  state.domains.forEach(function (d) {
+    var o = el("option", "", lang === "fr" ? d.nameFr : d.nameEn);
+    o.value = d.id;
+    if (inv && inv.domainId === d.id) o.selected = true;
+    domainSel.appendChild(o);
+  });
+  card.appendChild(field(t("fDomain"), domainSel));
+  var country = countrySelect(inv ? inv.countryCode : "", true);
+  card.appendChild(field(t("country"), country));
+  var stageSel = document.createElement("select");
+  var noStage = el("option", "", t("chooseStage")); noStage.value = ""; stageSel.appendChild(noStage);
+  Object.keys(STR[lang].stages).forEach(function (stage) {
+    var o = el("option", "", STR[lang].stages[stage]);
+    o.value = stage;
+    if (inv && inv.stage === stage) o.selected = true;
+    stageSel.appendChild(o);
+  });
+  card.appendChild(field(t("fStage"), stageSel));
+  var inputs = [title, summary, description, problem, solution, domainSel, country, stageSel];
+  inputs.forEach(function (input) {
+    input.disabled = Boolean(locked);
+    input.addEventListener("input", function () { state.dirty = true; });
+    input.addEventListener("change", function () { state.dirty = true; });
+  });
+  function payload() {
+    return {
+      title: title.value.trim(), summary: summary.value.trim(), description: description.value.trim(),
+      problem: problem.value.trim() || undefined, solution: solution.value.trim() || undefined,
+      domainId: domainSel.value || undefined, countryCode: country.value || undefined,
+      stage: stageSel.value || undefined
+    };
+  }
+  var actions = el("div", "actions");
+  if (!locked) {
+    actions.appendChild(actionButton(t("saveDraft"), "primary", async function () {
+      showMsg("");
+      try {
+        var data = inv
+          ? await api("/api/v1/my/inventions/" + encodeURIComponent(inv.id), { method: "PATCH", body: JSON.stringify(payload()) })
+          : await api("/api/v1/my/inventions", { method: "POST", body: JSON.stringify(payload()) });
+        showMsg(t("saved"), "ok");
+        openEditor(data.data);
+      } catch (e) { showMsg(errText(e)); }
+    }));
+    if (inv) {
+      actions.appendChild(confirmButton(t("deleteInvention"), "bad", async function () {
+        try {
+          await api("/api/v1/my/inventions/" + encodeURIComponent(inv.id), { method: "DELETE" });
+          showMsg(t("done"), "ok");
+          go("space");
+        } catch (e) { showMsg(errText(e)); }
+      }));
+    }
+  }
+  actions.appendChild(actionButton(t("myInventions"), "", function () { go("space"); }));
+  card.appendChild(actions);
+  // Media
+  card.appendChild(el("h3", "", t("media")));
+  card.appendChild(el("div", "meta", t("mediaHint")));
+  var mediaBox = el("div");
+  card.appendChild(mediaBox);
+  if (!inv) {
+    mediaBox.appendChild(el("div", "meta", t("mediaSaveFirst")));
+  } else {
+    renderMedia(mediaBox, inv, locked);
+    loadMedia(mediaBox, inv, locked);
+    if (!locked) {
+      var accessSel = document.createElement("select");
+      var pub = el("option", "", t("publicPhoto")); pub.value = "public"; accessSel.appendChild(pub);
+      var priv = el("option", "", t("privateDoc")); priv.value = "private"; accessSel.appendChild(priv);
+      card.appendChild(field(t("media"), accessSel));
+      var file = document.createElement("input");
+      file.type = "file";
+      file.accept = "image/jpeg,image/png,image/webp,application/pdf";
+      card.appendChild(field(t("addFile"), file));
+      var uploadActions = el("div", "actions");
+      uploadActions.appendChild(actionButton(t("addFile"), "primary", async function () {
+        showMsg("");
+        if (!file.files || !file.files.length) { showMsg(STR[lang].errors.file_required); return; }
+        var form = new FormData();
+        form.append("file", file.files[0]);
+        form.append("access", accessSel.value);
+        try {
+          await apiForm("/api/v1/my/inventions/" + encodeURIComponent(inv.id) + "/media", form);
+          file.value = "";
+          showMsg(t("done"), "ok");
+          loadMedia(mediaBox, inv, locked);
+        } catch (e) { showMsg(errText(e)); }
+      }));
+      card.appendChild(uploadActions);
+    }
+  }
+  // Submit with mandatory warnings
+  if (inv && !locked) {
+    var warn = el("div", "warn");
+    warn.appendChild(el("div", "name", t("warnTitle")));
+    warn.appendChild(el("p", "", t("warnPublic")));
+    warn.appendChild(el("p", "", t("warnPrivate")));
+    var ackLabel = el("label", "ack");
+    var ack = document.createElement("input");
+    ack.type = "checkbox";
+    ackLabel.appendChild(ack);
+    ackLabel.appendChild(el("span", "", t("warnAck")));
+    warn.appendChild(ackLabel);
+    var submitActions = el("div", "actions");
+    var submitBtn = actionButton(t("submit"), "ok", async function () {
+      showMsg("");
+      if (state.dirty || inv.status !== "draft") { showMsg(t("needSaveFirst"), "info"); return; }
+      try {
+        await api("/api/v1/my/inventions/" + encodeURIComponent(inv.id) + "/submit", { method: "POST", body: "{}" });
+        showMsg(t("submittedOk"), "ok");
+        go("space");
+      } catch (e) { showMsg(errText(e)); }
+    });
+    submitBtn.disabled = true;
+    ack.onchange = function () { submitBtn.disabled = !ack.checked; };
+    submitActions.appendChild(submitBtn);
+    warn.appendChild(submitActions);
+    card.appendChild(warn);
+  }
+  view.appendChild(card);
+  window.scrollTo(0, 0);
+}
+function renderMedia(box, inv, locked) {
+  box.textContent = "";
+  if (!state.media.length) { box.appendChild(el("div", "meta", t("noMedia"))); return; }
+  state.media.forEach(function (m) {
+    var isPublic = m.access === "public";
+    if (isPublic && m.mime && m.mime.indexOf("image/") === 0) {
+      var img = document.createElement("img");
+      img.className = "photo"; img.alt = m.filename || t("publicPhoto"); img.loading = "lazy"; img.src = m.url;
+      box.appendChild(img);
+      box.appendChild(el("div", "meta", t("publicPhoto") + " · " + (m.filename || "")));
+    } else {
+      var a = el("a", "doc", (isPublic ? t("publicPhoto") : t("privateDoc")) + " · " + (m.filename || t("openDoc")));
+      a.href = m.url; a.target = "_blank"; a.rel = "noopener";
+      box.appendChild(a);
+    }
+    if (!locked) {
+      var actions = el("div", "actions");
+      actions.appendChild(confirmButton(t("remove"), "bad", async function () {
+        try {
+          await api("/api/v1/my/inventions/" + encodeURIComponent(inv.id) + "/media/" + encodeURIComponent(m.id), { method: "DELETE" });
+          showMsg(t("done"), "ok");
+          loadMedia(box, inv, locked);
+        } catch (e) { showMsg(errText(e)); }
+      }));
+      box.appendChild(actions);
+    }
+  });
+}
+async function loadMedia(box, inv, locked) {
+  try {
+    var data = await api("/api/v1/my/inventions/" + encodeURIComponent(inv.id) + "/media");
+    state.media = data.data || [];
+    renderMedia(box, inv, locked);
+  } catch (e) {
+    box.textContent = "";
+    box.appendChild(el("div", "meta", errText(e)));
+  }
+}
+// ---------- Session / nav ----------
+async function checkSession() {
+  try {
+    var data = await api("/api/v1/auth/me");
+    state.me = data.data;
+    if (!state.me.roles) state.me.roles = [state.me.role];
+  } catch (e) { state.me = null; }
+  applyStatic();
+}
+document.getElementById("brand").onclick = function () { go("home"); };
+document.getElementById("navCatalogue").onclick = function () { go("home"); };
+document.getElementById("navSpace").onclick = function () { go("space"); };
+document.getElementById("navAdmin").onclick = function () { window.location.href = "/admin"; };
+document.getElementById("navLogin").onclick = function () { go("login"); };
+document.getElementById("navRegister").onclick = function () { go("register"); };
+document.getElementById("navLogout").onclick = async function () {
+  try { await api("/api/v1/auth/logout", { method: "POST", body: "{}" }); } catch (e) {}
+  state.me = null;
+  go("home");
+};
+document.getElementById("langBtn").onclick = function () {
+  lang = lang === "fr" ? "en" : "fr";
+  try { localStorage.setItem("inventafrik-lang", lang); } catch (e) {}
+  state.domains = state.domains; // domain names re-render from API data
+  go(state.view === "space" && state.editing ? "space" : state.view);
+};
+var initial = window.location.pathname;
+checkSession().then(function () {
+  if (initial === "/inscription") go("register");
+  else if (initial === "/connexion") go(state.me ? "space" : "login");
+  else if (initial === "/mon-espace") go(state.me ? "space" : "login");
+  else go("home");
+});
+</script>
+</body>
+</html>`;
+}
+
+const PUBLIC_PATHS = new Set(["/", "/inscription", "/connexion", "/mon-espace"]);
+
+export function routePublicPage(request, url) {
+  if (!PUBLIC_PATHS.has(url.pathname)) return null;
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response(JSON.stringify({ error: "method_not_allowed" }), {
+      status: 405,
+      headers: { "content-type": "application/json; charset=utf-8", allow: "GET, HEAD", "cache-control": "no-store" },
+    });
+  }
+  const nonce = crypto.randomUUID().replace(/-/g, "");
+  const headers = {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "x-robots-tag": "noindex, nofollow",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+    "content-security-policy": [
+      "default-src 'none'",
+      `script-src 'nonce-${nonce}'`,
+      `style-src 'nonce-${nonce}'`,
+      "img-src 'self'",
+      "connect-src 'self'",
+      "base-uri 'none'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join("; "),
+  };
+  return new Response(request.method === "HEAD" ? null : pageHtml(nonce), { status: 200, headers });
+}
