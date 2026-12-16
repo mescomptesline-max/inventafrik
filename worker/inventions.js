@@ -246,10 +246,19 @@ async function handleDelete(request, env, id) {
   if (!["draft", "rejected"].includes(existing.status)) {
     return json({ error: "invention_locked", status: existing.status }, 409);
   }
+  // Collect media objects first: the FK cascade removes the rows, but R2
+  // objects must be deleted explicitly (phase 10) or they would orphan.
+  const media = await env.DB.prepare(
+    "SELECT bucket_name AS bucketName, object_key AS objectKey FROM invention_media WHERE invention_id=?"
+  ).bind(id).all();
   const result = await env.DB.prepare(
     "DELETE FROM inventions WHERE id=? AND inventor_user_id=? AND publication_status IN ('draft','rejected')"
   ).bind(id, user.id).run();
   if (!result?.meta?.changes) return json({ error: "invention_locked", status: existing.status }, 409);
+  for (const row of media.results ?? []) {
+    const bucket = row.bucketName === "inventafrik-staging-public" ? env.PUBLIC_MEDIA : env.PRIVATE_DOCUMENTS;
+    await bucket?.delete(row.objectKey).catch(() => {});
+  }
   return json({ data: { id, deleted: true } });
 }
 
