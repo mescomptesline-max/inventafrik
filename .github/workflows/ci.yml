@@ -46,3 +46,4 @@ jobs:
           node --check worker/admin.js
           node --check worker/inventions.js
           node --check worker/media.js
+          node --check worker/admin-page.js

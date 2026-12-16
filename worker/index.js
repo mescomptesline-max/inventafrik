@@ -2,6 +2,7 @@ import { routeAuth } from "./auth.js";
 import { routeAdmin } from "./admin.js";
 import { routeInventions } from "./inventions.js";
 import { routeMedia } from "./media.js";
+import { routeAdminPage } from "./admin-page.js";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "x-content-type-options": "nosniff" };
 
 function json(data, status = 200, extra = {}) {
@@ -36,6 +37,8 @@ const worker = {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
     try {
+      const adminPageResponse = routeAdminPage(request, url);
+      if (adminPageResponse) return adminPageResponse;
       const authResponse = await routeAuth(request, env, url.pathname);
       if (authResponse) return authResponse;
       const inventionsResponse = await routeInventions(request, env, url);
