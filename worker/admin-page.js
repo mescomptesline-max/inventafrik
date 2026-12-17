@@ -149,7 +149,7 @@ function pageHtml(nonce) {
 :root{--ink:#14213d;--gold:#b8860b;--bg:#f6f4ef;--card:#fff;--muted:#5b6577;--line:#e3ded2;--ok:#157347;--bad:#b02a37;--warn:#9a6a00}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink)}
 header{background:#0b1f3a;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
-header .brand{font-weight:800;font-size:18px;letter-spacing:.2px}header .brand span{color:#e8c15a}
+header .brand{font-weight:800;font-size:18px;letter-spacing:.2px;display:flex;align-items:center}header .brand span{color:#e8c15a}header .brand img{height:42px;width:auto;max-width:160px;object-fit:contain;background:#fff;border-radius:9px;padding:3px 7px;display:block}
 header .spacer{flex:1}
 button{font:inherit;border:0;border-radius:10px;padding:12px 16px;min-height:48px;cursor:pointer;background:#e9e4d8;color:var(--ink);font-weight:600}
 button.primary{background:var(--gold);color:#fff}button.ok{background:var(--ok);color:#fff}button.bad{background:var(--bad);color:#fff}
@@ -170,14 +170,14 @@ input,textarea{width:100%;padding:13px;border:1px solid #c9c2b2;border-radius:10
 .empty{color:var(--muted);text-align:center;padding:28px 8px}
 h2{font-size:18px;margin:18px 0 6px}h3{font-size:15px;margin:16px 0 4px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
 p.body{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}
-img.photo{width:100%;border-radius:10px;margin-top:8px;display:block}
+img.photo{width:100%;height:auto;max-height:520px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;margin-top:8px;display:block}
 a.doc{display:block;margin-top:8px;color:var(--gold);font-weight:700;overflow-wrap:anywhere}
 .hidden{display:none}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand">Invent<span>Afrik</span></div>
+  <div class="brand"><img id="brandLogo" class="hidden" alt="InventAfrik"><span id="brandText">Invent<span>Afrik</span></span></div>
   <div class="spacer"></div>
   <button id="langBtn" class="ghost" type="button">EN</button>
   <button id="logoutBtn" class="ghost hidden" type="button"></button>
@@ -247,6 +247,12 @@ function applyStatic() {
   document.documentElement.lang = lang;
   document.title = t("title");
   document.getElementById("langBtn").textContent = lang === "fr" ? "EN" : "FR";
+  var brandLogo = document.getElementById("brandLogo");
+  var brandText = document.getElementById("brandText");
+  brandLogo.onload = function () { brandLogo.className = ""; brandText.className = "hidden"; };
+  brandLogo.onerror = function () { brandLogo.className = "hidden"; brandText.className = ""; };
+  var logoSrc = "/brand/logo-" + lang + ".webp";
+  if (brandLogo.getAttribute("src") !== logoSrc) { brandLogo.className = "hidden"; brandText.className = ""; brandLogo.src = logoSrc; }
   document.getElementById("logoutBtn").textContent = t("logout");
   document.getElementById("loginTitle").textContent = t("loginTitle");
   document.getElementById("emailLabel").textContent = t("email");
