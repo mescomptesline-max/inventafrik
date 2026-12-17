@@ -6,7 +6,8 @@
 // (catalogue, domains, register, login, /me, profile, my/inventions, media)
 // with the HttpOnly session cookie. Accounts start "pending" and need manual
 // admin approval before login (phase 8 rule); the page says so honestly.
-// Investor/partner space is deliberately minimal: matching is the next slice.
+// Phase 15: matching (favorites, interests, messaging, notifications)
+// via worker/connections.js; no email channel yet.
 //
 // Security mirrors /admin: strict CSP with per-response nonce, no-store,
 // noindex (staging), frame-ancestors 'none'. All API/user data is rendered
@@ -75,6 +76,26 @@ const STRINGS = {
     biography: "Présentation (optionnel)",
     matchingSoon: "La mise en relation avec les inventeurs arrive dans la prochaine étape. En attendant, explore le catalogue des inventions publiées.",
     seeCatalogue: "Voir le catalogue",
+    favAdd: "Ajouter aux favoris", favRemove: "Retirer des favoris", myFavorites: "Mes favoris",
+    emptyFavorites: "Aucun favori pour le moment. Explore le catalogue et ajoute les inventions qui t'intéressent.",
+    interestTitle: "Manifester mon intérêt",
+    interestHint: "L'inventeur verra ton nom, ton rôle et ton pays. Aucune coordonnée n'est partagée avant son acceptation.",
+    interestMessage: "Message d'introduction (optionnel, 1 000 caractères max)",
+    interestSend: "Envoyer ma demande", interestSent: "Demande envoyée. L'inventeur peut l'accepter ou la refuser.",
+    interestStatus: { submitted: "En attente", viewed: "Vue", accepted: "Acceptée", declined: "Refusée", withdrawn: "Retirée" },
+    loginToConnect: "Connecte-toi pour ajouter un favori ou manifester ton intérêt.",
+    ownInvention: "C'est ton invention.",
+    myInterestsSent: "Mes demandes envoyées", emptyInterestsSent: "Aucune demande envoyée pour le moment.",
+    interestsReceived: "Demandes reçues", emptyInterestsReceived: "Aucune demande reçue pour le moment.",
+    accept: "Accepter", decline: "Refuser", withdraw: "Retirer ma demande",
+    openConversation: "Ouvrir la discussion", myConversations: "Mes discussions",
+    emptyConversations: "Aucune discussion pour le moment. Une discussion s'ouvre quand une demande est acceptée.",
+    notifications: "Notifications", emptyNotifications: "Aucune notification.",
+    markAllRead: "Tout marquer comme lu", unread: "non lues",
+    notifText: { interest_received: "a manifesté un intérêt pour", interest_accepted: "a accepté ta demande pour", interest_declined: "a refusé ta demande pour", message_received: "t'a envoyé un message au sujet de" },
+    messagePh: "Écris ton message…", send: "Envoyer", block: "Bloquer", blockedNote: "Discussion bloquée : plus aucun message ne peut être envoyé.",
+    you: "Toi", backToSpace: "Retour à mon espace",
+
     myInventions: "Mes inventions", newInvention: "Nouvelle invention",
     emptyMine: "Aucune invention ici pour le moment.",
     statuses: { all: "Toutes", draft: "Brouillons", pending_review: "En modération", published: "Publiées", rejected: "Refusées" },
@@ -131,6 +152,12 @@ const STRINGS = {
       media_not_found: "Fichier introuvable.",
       not_found: "Introuvable.",
       network: "Réseau indisponible. Réessaie.",
+      interest_already_exists: "Tu as déjà une demande en cours pour cette invention.",
+      investor_or_partner_required: "Seuls les investisseurs et partenaires peuvent manifester un intérêt.",
+      own_invention: "C'est ton invention.",
+      conversation_blocked: "Cette discussion est bloquée.",
+      invalid_message: "Message vide ou trop long.",
+      message_too_long: "Message trop long (1 000 caractères max).",
       generic: "Une erreur est survenue. Réessaie.",
     },
   },
@@ -195,6 +222,26 @@ const STRINGS = {
     biography: "About (optional)",
     matchingSoon: "Matching with inventors comes in the next step. Meanwhile, explore the catalogue of published inventions.",
     seeCatalogue: "See the catalogue",
+    favAdd: "Add to favorites", favRemove: "Remove from favorites", myFavorites: "My favorites",
+    emptyFavorites: "No favorites yet. Explore the catalogue and save the inventions you like.",
+    interestTitle: "Express my interest",
+    interestHint: "The inventor will see your name, role and country. No contact details are shared before acceptance.",
+    interestMessage: "Introduction message (optional, 1,000 characters max)",
+    interestSend: "Send my request", interestSent: "Request sent. The inventor can accept or decline it.",
+    interestStatus: { submitted: "Pending", viewed: "Viewed", accepted: "Accepted", declined: "Declined", withdrawn: "Withdrawn" },
+    loginToConnect: "Sign in to save a favorite or express your interest.",
+    ownInvention: "This is your invention.",
+    myInterestsSent: "My sent requests", emptyInterestsSent: "No request sent yet.",
+    interestsReceived: "Received requests", emptyInterestsReceived: "No request received yet.",
+    accept: "Accept", decline: "Decline", withdraw: "Withdraw my request",
+    openConversation: "Open conversation", myConversations: "My conversations",
+    emptyConversations: "No conversation yet. A conversation opens when a request is accepted.",
+    notifications: "Notifications", emptyNotifications: "No notifications.",
+    markAllRead: "Mark all as read", unread: "unread",
+    notifText: { interest_received: "expressed interest in", interest_accepted: "accepted your request for", interest_declined: "declined your request for", message_received: "sent you a message about" },
+    messagePh: "Write your message…", send: "Send", block: "Block", blockedNote: "Conversation blocked: no more messages can be sent.",
+    you: "You", backToSpace: "Back to my space",
+
     myInventions: "My inventions", newInvention: "New invention",
     emptyMine: "No invention here yet.",
     statuses: { all: "All", draft: "Drafts", pending_review: "In moderation", published: "Published", rejected: "Rejected" },
@@ -251,6 +298,12 @@ const STRINGS = {
       media_not_found: "File not found.",
       not_found: "Not found.",
       network: "Network unavailable. Try again.",
+      interest_already_exists: "You already have a pending request for this invention.",
+      investor_or_partner_required: "Only investors and partners can express interest.",
+      own_invention: "This is your invention.",
+      conversation_blocked: "This conversation is blocked.",
+      invalid_message: "Empty or too long message.",
+      message_too_long: "Message too long (1,000 characters max).",
       generic: "Something went wrong. Try again.",
     },
   },
@@ -733,12 +786,206 @@ async function openPublicInvention(slug) {
         card.appendChild(el("h3", "", t(pair[0])));
         card.appendChild(el("p", "body", pair[1]));
       });
+    card.appendChild(await connectBox(inv));
     var actions = el("div", "actions");
     actions.appendChild(actionButton(t("back"), "", function () { go("home"); }));
     card.appendChild(actions);
     view.appendChild(card);
     window.scrollTo(0, 0);
   } catch (e) { showMsg(errText(e)); go("home"); }
+}
+
+// ---------- Matching (phase 15) ----------
+async function connectBox(inv) {
+  var box = el("div");
+  if (!state.me) {
+    box.appendChild(el("p", "body", t("loginToConnect")));
+    var a = el("div", "actions");
+    a.appendChild(actionButton(t("login"), "primary", function () { go("login"); }));
+    box.appendChild(a);
+    return box;
+  }
+  var st = null;
+  try { st = (await api("/api/v1/my/connections/state/" + encodeURIComponent(inv.id))).data; } catch (e) { return box; }
+  var actions = el("div", "actions");
+  var favBtn = actionButton(st.favorite ? t("favRemove") : t("favAdd"), "", async function () {
+    try {
+      var r = await api("/api/v1/my/favorites/" + encodeURIComponent(inv.id), { method: st.favorite ? "DELETE" : "POST" });
+      st.favorite = r.data.favorite;
+      favBtn.textContent = st.favorite ? t("favRemove") : t("favAdd");
+    } catch (e) { showMsg(errText(e)); }
+  });
+  actions.appendChild(favBtn);
+  box.appendChild(actions);
+  if (st.isOwn) { box.appendChild(el("p", "body", t("ownInvention"))); return box; }
+  if (st.interest && ["submitted", "viewed", "accepted"].indexOf(st.interest.status) !== -1) {
+    box.appendChild(el("span", "badge", t("interestTitle") + " : " + (STR[lang].interestStatus[st.interest.status] || st.interest.status)));
+    return box;
+  }
+  if (!st.canExpressInterest) return box;
+  box.appendChild(el("h3", "", t("interestTitle")));
+  box.appendChild(el("p", "body", t("interestHint")));
+  var msg = textArea("", 3, 1000);
+  box.appendChild(field(t("interestMessage"), msg));
+  var sendActions = el("div", "actions");
+  sendActions.appendChild(actionButton(t("interestSend"), "primary", async function () {
+    try {
+      await api("/api/v1/my/interests", { method: "POST", body: JSON.stringify({ inventionId: inv.id, message: msg.value.trim() || undefined }) });
+      showMsg(t("interestSent"), "ok");
+      openPublicInvention(inv.slug);
+    } catch (e) { showMsg(errText(e)); }
+  }));
+  box.appendChild(sendActions);
+  return box;
+}
+function interestBadge(status) {
+  return el("span", "badge", STR[lang].interestStatus[status] || status);
+}
+async function notificationsCard() {
+  var card = el("div", "card");
+  try {
+    var data = await api("/api/v1/my/notifications");
+    var unread = (data.meta && data.meta.unread) || 0;
+    card.appendChild(el("h2", "", t("notifications") + (unread ? " (" + unread + " " + t("unread") + ")" : "")));
+    if (!data.data.length) card.appendChild(el("div", "empty", t("emptyNotifications")));
+    data.data.forEach(function (n) {
+      var line = el("p", "body", (n.actorName || "") + " " + (STR[lang].notifText[n.type] || n.type) + " " + (n.inventionTitle || "") + (n.readAt ? "" : " •"));
+      card.appendChild(line);
+    });
+    if (unread) {
+      var a = el("div", "actions");
+      a.appendChild(actionButton(t("markAllRead"), "", async function () {
+        try { await api("/api/v1/my/notifications/read-all", { method: "POST" }); go("space"); }
+        catch (e) { showMsg(errText(e)); }
+      }));
+      card.appendChild(a);
+    }
+  } catch (e) { card.appendChild(el("h2", "", t("notifications"))); }
+  return card;
+}
+async function favoritesCard() {
+  var card = el("div", "card");
+  card.appendChild(el("h2", "", t("myFavorites")));
+  try {
+    var data = await api("/api/v1/my/favorites");
+    if (!data.data.length) card.appendChild(el("div", "empty", t("emptyFavorites")));
+    data.data.forEach(function (inv) {
+      var row = el("div", "card");
+      row.appendChild(el("div", "name", inv.title));
+      var a = el("div", "actions");
+      a.appendChild(actionButton(t("discover"), "primary", function () { openPublicInvention(inv.slug); }));
+      a.appendChild(actionButton(t("favRemove"), "", async function () {
+        try { await api("/api/v1/my/favorites/" + encodeURIComponent(inv.id), { method: "DELETE" }); go("space"); }
+        catch (e) { showMsg(errText(e)); }
+      }));
+      row.appendChild(a);
+      card.appendChild(row);
+    });
+  } catch (e) { showMsg(errText(e)); }
+  return card;
+}
+async function interestsCard(received) {
+  var card = el("div", "card");
+  card.appendChild(el("h2", "", t(received ? "interestsReceived" : "myInterestsSent")));
+  try {
+    var data = await api(received ? "/api/v1/my/interests/received" : "/api/v1/my/interests");
+    if (!data.data.length) card.appendChild(el("div", "empty", t(received ? "emptyInterestsReceived" : "emptyInterestsSent")));
+    data.data.forEach(function (it) {
+      var row = el("div", "card");
+      row.appendChild(el("div", "name", it.inventionTitle));
+      var who = received
+        ? [it.senderName, (it.senderRoles || "").split(",").map(function (r) { return STR[lang].roles[r] || r; }).join(" / "), countryName(it.senderCountry)].filter(Boolean).join(" · ")
+        : [it.inventorName, countryName(it.inventorCountry)].filter(Boolean).join(" · ");
+      if (who) row.appendChild(el("div", "meta", who));
+      row.appendChild(interestBadge(it.status));
+      if (it.message) row.appendChild(el("p", "body", it.message));
+      var a = el("div", "actions");
+      if (received && ["submitted", "viewed"].indexOf(it.status) !== -1) {
+        a.appendChild(actionButton(t("accept"), "primary", async function () {
+          try { var r = await api("/api/v1/my/interests/" + encodeURIComponent(it.id) + "/accept", { method: "POST" }); openConversation(r.data.conversationId); }
+          catch (e) { showMsg(errText(e)); }
+        }));
+        a.appendChild(confirmButton(t("decline"), "", async function () {
+          try { await api("/api/v1/my/interests/" + encodeURIComponent(it.id) + "/decline", { method: "POST" }); go("space"); }
+          catch (e) { showMsg(errText(e)); }
+        }));
+      }
+      if (!received && ["submitted", "viewed"].indexOf(it.status) !== -1) {
+        a.appendChild(confirmButton(t("withdraw"), "", async function () {
+          try { await api("/api/v1/my/interests/" + encodeURIComponent(it.id) + "/withdraw", { method: "POST" }); go("space"); }
+          catch (e) { showMsg(errText(e)); }
+        }));
+      }
+      if (it.conversationId) {
+        a.appendChild(actionButton(t("openConversation"), "primary", function () { openConversation(it.conversationId); }));
+      }
+      row.appendChild(a);
+      card.appendChild(row);
+    });
+  } catch (e) { showMsg(errText(e)); }
+  return card;
+}
+async function conversationsCard() {
+  var card = el("div", "card");
+  card.appendChild(el("h2", "", t("myConversations")));
+  try {
+    var data = await api("/api/v1/my/conversations");
+    if (!data.data.length) card.appendChild(el("div", "empty", t("emptyConversations")));
+    data.data.forEach(function (c) {
+      var row = el("div", "card");
+      row.appendChild(el("div", "name", c.otherName + " — " + c.inventionTitle));
+      if (c.unreadCount) row.appendChild(el("span", "badge", c.unreadCount + " " + t("unread")));
+      if (c.lastMessage) row.appendChild(el("p", "body", c.lastMessage));
+      var a = el("div", "actions");
+      a.appendChild(actionButton(t("openConversation"), "primary", function () { openConversation(c.id); }));
+      row.appendChild(a);
+      card.appendChild(row);
+    });
+  } catch (e) { showMsg(errText(e)); }
+  return card;
+}
+async function openConversation(id) {
+  showMsg("");
+  var view = document.getElementById("view");
+  view.className = "narrow";
+  view.textContent = "";
+  view.appendChild(el("div", "empty", t("loading")));
+  try {
+    var data = await api("/api/v1/my/conversations/" + encodeURIComponent(id) + "/messages");
+    var conv = data.data.conversation;
+    view.textContent = "";
+    var card = el("div", "card");
+    card.appendChild(el("h2", "", conv.otherName + " — " + conv.inventionTitle));
+    data.data.messages.forEach(function (m) {
+      var mine = state.me && m.senderId === state.me.id;
+      card.appendChild(el("div", "meta", mine ? t("you") : m.senderName));
+      card.appendChild(el("p", "body", m.body));
+    });
+    if (conv.blocked) {
+      card.appendChild(el("p", "body", t("blockedNote")));
+    } else {
+      var input = textArea("", 3, 2000);
+      input.placeholder = t("messagePh");
+      card.appendChild(field(t("send"), input));
+      var a = el("div", "actions");
+      a.appendChild(actionButton(t("send"), "primary", async function () {
+        try {
+          await api("/api/v1/my/conversations/" + encodeURIComponent(id) + "/messages", { method: "POST", body: JSON.stringify({ body: input.value.trim() }) });
+          openConversation(id);
+        } catch (e) { showMsg(errText(e)); }
+      }));
+      a.appendChild(confirmButton(t("block"), "", async function () {
+        try { await api("/api/v1/my/conversations/" + encodeURIComponent(id) + "/block", { method: "POST" }); openConversation(id); }
+        catch (e) { showMsg(errText(e)); }
+      }));
+      card.appendChild(a);
+    }
+    var back = el("div", "actions");
+    back.appendChild(actionButton(t("backToSpace"), "", function () { go("space"); }));
+    card.appendChild(back);
+    view.appendChild(card);
+    window.scrollTo(0, 0);
+  } catch (e) { showMsg(errText(e)); go("space"); }
 }
 // ---------- Register / login ----------
 function renderRegister() {
@@ -873,14 +1120,15 @@ async function renderSpace() {
     view.appendChild(mineCard);
     renderMineChips();
     loadMine(true);
-  } else {
-    var soon = el("div", "card");
-    soon.appendChild(el("p", "body", t("matchingSoon")));
-    var soonActions = el("div", "actions");
-    soonActions.appendChild(actionButton(t("seeCatalogue"), "primary", function () { go("home"); }));
-    soon.appendChild(soonActions);
-    view.appendChild(soon);
   }
+  view.appendChild(await notificationsCard());
+  if (isInventor()) view.appendChild(await interestsCard(true));
+  var roles = (state.me && state.me.roles) || [];
+  if (roles.indexOf("investor") !== -1 || roles.indexOf("partner") !== -1) {
+    view.appendChild(await interestsCard(false));
+  }
+  view.appendChild(await conversationsCard());
+  view.appendChild(await favoritesCard());
   view.appendChild(await profileCard());
 }
 function renderMineChips() {

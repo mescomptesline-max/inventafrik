@@ -49,3 +49,4 @@ jobs:
           node --check worker/admin-page.js
           node --check worker/public-page.js
           node --check worker/brand.js
+          node --check worker/connections.js
