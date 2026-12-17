@@ -5,6 +5,7 @@ import { routeMedia } from "./media.js";
 import { routeAdminPage } from "./admin-page.js";
 import { routePublicPage } from "./public-page.js";
 import { routeBrand } from "./brand.js";
+import { routeConnections } from "./connections.js";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "x-content-type-options": "nosniff" };
 
 function json(data, status = 200, extra = {}) {
@@ -49,6 +50,8 @@ const worker = {
       if (authResponse) return authResponse;
       const inventionsResponse = await routeInventions(request, env, url);
       if (inventionsResponse) return inventionsResponse;
+      const connectionsResponse = await routeConnections(request, env, url);
+      if (connectionsResponse) return connectionsResponse;
       const mediaResponse = await routeMedia(request, env, url);
       if (mediaResponse) return mediaResponse;
       const adminResponse = await routeAdmin(request, env, url);
