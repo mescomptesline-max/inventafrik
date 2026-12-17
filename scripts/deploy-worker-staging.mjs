@@ -13,8 +13,20 @@ const token = process.env.CLOUDFLARE_API_TOKEN;
 if (!token) throw new Error('CLOUDFLARE_API_TOKEN is required. Do not put it in source control.');
 
 const root = process.cwd();
-const indexSource = await readFile(resolve(root, 'worker/index.js'));
-const authSource = await readFile(resolve(root, 'worker/auth.js'));
+// Every module imported by worker/index.js must be uploaded, otherwise
+// Cloudflare rejects the Worker or serves a broken bundle.
+const MODULES = [
+  'worker/index.js',
+  'worker/auth.js',
+  'worker/admin.js',
+  'worker/inventions.js',
+  'worker/media.js',
+  'worker/admin-page.js',
+  'worker/public-page.js',
+];
+const moduleSources = await Promise.all(
+  MODULES.map(async (name) => [name, await readFile(resolve(root, name))]),
+);
 
 const metadata = {
   main_module: 'worker/index.js',
@@ -37,8 +49,9 @@ const metadata = {
 
 const form = new FormData();
 form.set('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-form.set('worker/index.js', new Blob([indexSource], { type: 'application/javascript+module' }), 'worker/index.js');
-form.set('worker/auth.js', new Blob([authSource], { type: 'application/javascript+module' }), 'worker/auth.js');
+for (const [name, source] of moduleSources) {
+  form.set(name, new Blob([source], { type: 'application/javascript+module' }), name);
+}
 
 const response = await fetch(`${API}/accounts/${ACCOUNT_ID}/workers/scripts/${SCRIPT_NAME}`, {
   method: 'PUT',
@@ -55,6 +68,7 @@ console.log(JSON.stringify({
   environment: 'staging',
   compatibility_date: metadata.compatibility_date,
   bindings: metadata.bindings.map(binding => binding.name),
+  modules: MODULES,
   observability: metadata.observability.enabled,
   result: payload.result?.id ?? payload.result?.etag ?? 'accepted'
 }, null, 2));
