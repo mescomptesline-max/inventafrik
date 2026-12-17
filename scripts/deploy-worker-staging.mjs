@@ -23,6 +23,7 @@ const MODULES = [
   'worker/media.js',
   'worker/admin-page.js',
   'worker/public-page.js',
+  'worker/brand.js',
 ];
 const moduleSources = await Promise.all(
   MODULES.map(async (name) => [name, await readFile(resolve(root, name))]),

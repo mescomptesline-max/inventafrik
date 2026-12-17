@@ -4,6 +4,7 @@ import { routeInventions } from "./inventions.js";
 import { routeMedia } from "./media.js";
 import { routeAdminPage } from "./admin-page.js";
 import { routePublicPage } from "./public-page.js";
+import { routeBrand } from "./brand.js";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "x-content-type-options": "nosniff" };
 
 function json(data, status = 200, extra = {}) {
@@ -42,6 +43,8 @@ const worker = {
       if (adminPageResponse) return adminPageResponse;
       const publicPageResponse = routePublicPage(request, url);
       if (publicPageResponse) return publicPageResponse;
+      const brandResponse = routeBrand(request, url);
+      if (brandResponse) return brandResponse;
       const authResponse = await routeAuth(request, env, url.pathname);
       if (authResponse) return authResponse;
       const inventionsResponse = await routeInventions(request, env, url);
@@ -86,10 +89,19 @@ const worker = {
         }
         const where = conditions.join(" AND ");
         const count = await env.DB.prepare(`SELECT COUNT(*) AS total FROM inventions i LEFT JOIN invention_domains d ON d.id = i.domain_id WHERE ${where}`).bind(...params).first();
+        // Cover = first public image, exposed only because the catalogue
+        // itself is restricted to published inventions (see conditions);
+        // the media content route re-checks publication before serving.
         const rows = await env.DB.prepare(
-          `SELECT i.id, i.slug, i.title, i.public_summary AS summary, i.country_code AS countryCode, i.innovation_stage AS stage, i.published_at AS publishedAt, d.name_fr AS domainFr, d.name_en AS domainEn, d.slug AS domainSlug FROM inventions i LEFT JOIN invention_domains d ON d.id = i.domain_id WHERE ${where} ORDER BY i.published_at DESC, i.created_at DESC LIMIT ? OFFSET ?`
+          `SELECT i.id, i.slug, i.title, i.public_summary AS summary, i.country_code AS countryCode, i.innovation_stage AS stage, i.published_at AS publishedAt, d.name_fr AS domainFr, d.name_en AS domainEn, d.slug AS domainSlug,
+             (SELECT m.id FROM invention_media m WHERE m.invention_id = i.id AND m.access_level = 'public' AND m.bucket_name = 'inventafrik-staging-public' AND m.media_kind = 'image' ORDER BY m.created_at ASC, m.id ASC LIMIT 1) AS coverMediaId
+           FROM inventions i LEFT JOIN invention_domains d ON d.id = i.domain_id WHERE ${where} ORDER BY i.published_at DESC, i.created_at DESC LIMIT ? OFFSET ?`
         ).bind(...params, limit, offset).all();
-        return json({ data: rows.results ?? [], meta: { page, limit, total: count?.total ?? 0, pages: Math.ceil((count?.total ?? 0) / limit) } }, 200, { "cache-control": "public, max-age=60, stale-while-revalidate=120", ...cors });
+        const data = (rows.results ?? []).map((row) => ({
+          ...row,
+          coverUrl: row.coverMediaId ? `/api/v1/media/${row.coverMediaId}/content` : null,
+        }));
+        return json({ data, meta: { page, limit, total: count?.total ?? 0, pages: Math.ceil((count?.total ?? 0) / limit) } }, 200, { "cache-control": "public, max-age=60, stale-while-revalidate=120", ...cors });
       }
 
       const slug = slugPath(url.pathname);

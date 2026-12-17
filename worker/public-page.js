@@ -273,7 +273,7 @@ function pageHtml(nonce) {
 :root{--ink:#14213d;--gold:#b8860b;--green:#128a43;--green2:#35c759;--bg:#f6f7f4;--card:#fff;--muted:#5b6577;--line:#e1e6dc;--ok:#157347;--bad:#b02a37;--navy:#0b2a5b;--navy2:#071c3d}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink)}
 header{background:var(--navy);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:5;flex-wrap:wrap}
-header .brand{font-weight:800;font-size:20px;cursor:pointer;line-height:1.05}header .brand span{color:var(--green2)}header .brand small{display:block;font-size:10px;font-weight:600;color:#cfe0f5;font-style:italic}
+header .brand{font-weight:800;font-size:20px;cursor:pointer;line-height:1.05;display:flex;align-items:center}header .brand span{color:var(--green2)}header .brand small{display:block;font-size:10px;font-weight:600;color:#cfe0f5;font-style:italic}header .brand img{height:46px;width:auto;max-width:170px;object-fit:contain;background:#fff;border-radius:9px;padding:3px 7px;display:block}
 header .spacer{flex:1}
 button{font:inherit;border:0;border-radius:10px;padding:12px 16px;min-height:48px;cursor:pointer;background:#e9e4d8;color:var(--ink);font-weight:600}
 button.primary{background:var(--green);color:#fff}button.secondary{background:#fff;color:var(--navy)}button.outline-light{background:transparent;color:#fff;border:1px solid #ffffff88}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #8fd6a8;outline-offset:2px}button.ok{background:var(--ok);color:#fff}button.bad{background:var(--bad);color:#fff}
@@ -296,7 +296,8 @@ input[type=checkbox]{width:auto;transform:scale(1.3);margin-right:10px}
 .empty{color:var(--muted);text-align:center;padding:28px 8px}
 h2{font-size:19px;margin:6px 0 8px}h3{font-size:15px;margin:16px 0 4px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
 p.body{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}
-img.photo{width:100%;border-radius:10px;margin-top:8px;display:block}
+img.photo{width:100%;height:auto;max-height:520px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;margin-top:8px;display:block}
+.inv-cover{width:100%;height:180px;object-fit:cover;border-radius:10px;margin:0 0 10px;display:block;background:#efe7d2}
 a.doc{display:block;margin-top:8px;color:var(--gold);font-weight:700;overflow-wrap:anywhere}
 .warn{background:#fdf3d7;border:1px solid #e8c15a;border-radius:12px;padding:14px;margin-top:16px}
 .warn p{margin:6px 0}.ack{display:flex;align-items:flex-start;gap:4px;font-weight:600;margin-top:12px}
@@ -314,7 +315,7 @@ a.doc{display:block;margin-top:8px;color:var(--gold);font-weight:700;overflow-wr
 </head>
 <body>
 <header>
-  <div class="brand" id="brand">Invent<span>Afrik</span><small id="brandSlogan"></small></div>
+  <div class="brand" id="brand"><img id="brandLogo" class="hidden" alt="InventAfrik"><span id="brandText">Invent<span>Afrik</span><small id="brandSlogan"></small></span></div>
   <div class="spacer"></div>
   <button id="navCatalogue" class="ghost" type="button"></button>
   <button id="navSpace" class="ghost hidden" type="button"></button>
@@ -443,6 +444,12 @@ function applyStatic() {
   document.title = t("title");
   document.getElementById("langBtn").textContent = lang === "fr" ? "EN" : "FR";
   document.getElementById("brandSlogan").textContent = t("slogan");
+  var brandLogo = document.getElementById("brandLogo");
+  var brandText = document.getElementById("brandText");
+  brandLogo.onload = function () { brandLogo.className = ""; brandText.className = "hidden"; };
+  brandLogo.onerror = function () { brandLogo.className = "hidden"; brandText.className = ""; };
+  var logoSrc = "/brand/logo-" + lang + ".webp";
+  if (brandLogo.getAttribute("src") !== logoSrc) { brandLogo.className = "hidden"; brandText.className = ""; brandLogo.src = logoSrc; }
   document.getElementById("navCatalogue").textContent = t("catalogue");
   document.getElementById("navSpace").textContent = t("mySpace");
   document.getElementById("navAdmin").textContent = t("admin");
@@ -660,6 +667,13 @@ function renderCatalogue() {
   if (!state.cat.items.length) list.appendChild(el("div", "empty", t("emptyCatalogue")));
   state.cat.items.forEach(function (inv) {
     var card = el("div", "card inv-card");
+    if (inv.coverUrl) {
+      var cover = document.createElement("img");
+      cover.className = "inv-cover"; cover.alt = inv.title || ""; cover.loading = "lazy";
+      cover.onerror = function () { cover.remove(); };
+      cover.src = inv.coverUrl;
+      card.appendChild(cover);
+    }
     if (domainName(inv)) card.appendChild(el("span", "badge", domainName(inv)));
     card.appendChild(el("div", "name", inv.title));
     var meta = [countryName(inv.countryCode), STR[lang].stages[inv.stage] || inv.stage].filter(Boolean).join(" · ");
