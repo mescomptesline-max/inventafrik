@@ -1,4 +1,5 @@
-// Public + inventor interface (phase 12), served by the Worker itself at
+// Public + inventor interface (phase 12, homepage enriched in phase 13),
+// served by the Worker itself at
 // GET /, /inscription, /connexion, /mon-espace (single-page app, same origin).
 //
 // No new endpoint, no migration: the page uses the existing JSON API
@@ -18,12 +19,38 @@ const STRINGS = {
     home: "Accueil", catalogue: "Catalogue", login: "Se connecter", logout: "Déconnexion",
     register: "S'inscrire", mySpace: "Mon espace", admin: "Admin",
     heroTitle: "Les inventions africaines, connectées au monde.",
-    heroText: "Inventeurs, investisseurs et partenaires se rencontrent ici, partout en Afrique.",
+    heroText: "InventAfrik connecte les inventeurs africains aux investisseurs et partenaires qui peuvent faire grandir leurs inventions, partout sur le continent.",
     roleInventor: "Inventeur", roleInvestor: "Investisseur", rolePartner: "Partenaire",
     roleInventorText: "Présente ton invention, protège tes documents, sois publié après modération.",
     roleInvestorText: "Découvre les inventions publiées et prépare tes prochains investissements.",
     rolePartnerText: "Apporte ton expertise aux inventeurs de tout le continent.",
     join: "Rejoindre",
+    slogan: "Connecter les inventeurs africains !",
+    heroBadge: "Plateforme panafricaine d'innovation",
+    ctaInventor: "Je suis inventeur", ctaInvestor: "Je suis investisseur",
+    ctaCatalogue: "Découvrir les inventions",
+    trustApproval: "Comptes approuvés manuellement",
+    trustPrivate: "Documents privés protégés",
+    trustModeration: "Inventions modérées avant publication",
+    statInventions: "inventions publiées", statDomains: "domaines d'innovation",
+    statRoles: "types de profils",
+    domainsTitle: "Explorer par domaine",
+    domainsText: "Choisis un domaine pour filtrer les inventions publiées.",
+    howTitle: "Comment ça marche",
+    step1Title: "Crée ton compte",
+    step1Text: "Inventeur, investisseur ou partenaire. Chaque demande est approuvée manuellement.",
+    step2Title: "Présente ou découvre",
+    step2Text: "L'inventeur dépose son invention et ses documents. L'investisseur explore le catalogue publié.",
+    step3Title: "Avancez ensemble",
+    step3Text: "Après modération, l'invention devient visible et la mise en relation peut commencer.",
+    rolesTitle: "Une place pour chaque acteur",
+    catalogueTitle: "Inventions publiées",
+    catalogueText: "Des solutions africaines, du concept au produit prêt pour le marché.",
+    discover: "Découvrir",
+    finalTitle: "Ton invention mérite d'être vue.",
+    finalText: "Rejoins InventAfrik et présente ta solution aux investisseurs et partenaires du continent.",
+    footerText: "InventAfrik connecte les inventeurs africains au monde.",
+    footerNote: "Plateforme en développement, comptes approuvés manuellement.",
     searchPh: "Rechercher une invention…", allDomains: "Tous les domaines", search: "Rechercher",
     loading: "Chargement…", emptyCatalogue: "Aucune invention publiée pour le moment.",
     loadMore: "Charger plus", back: "Retour au catalogue",
@@ -112,12 +139,38 @@ const STRINGS = {
     home: "Home", catalogue: "Catalogue", login: "Sign in", logout: "Sign out",
     register: "Sign up", mySpace: "My space", admin: "Admin",
     heroTitle: "African inventions, connected to the world.",
-    heroText: "Inventors, investors and partners meet here, across Africa.",
+    heroText: "InventAfrik connects African inventors with the investors and partners who can help their inventions grow, across the continent.",
     roleInventor: "Inventor", roleInvestor: "Investor", rolePartner: "Partner",
     roleInventorText: "Present your invention, protect your documents, get published after moderation.",
     roleInvestorText: "Discover published inventions and prepare your next investments.",
     rolePartnerText: "Bring your expertise to inventors across the continent.",
     join: "Join",
+    slogan: "Connecting African Inventors!",
+    heroBadge: "Pan-African innovation platform",
+    ctaInventor: "I am an inventor", ctaInvestor: "I am an investor",
+    ctaCatalogue: "Discover inventions",
+    trustApproval: "Manually approved accounts",
+    trustPrivate: "Protected private documents",
+    trustModeration: "Inventions moderated before publication",
+    statInventions: "published inventions", statDomains: "innovation domains",
+    statRoles: "profile types",
+    domainsTitle: "Explore by domain",
+    domainsText: "Choose a domain to filter published inventions.",
+    howTitle: "How it works",
+    step1Title: "Create your account",
+    step1Text: "Inventor, investor or partner. Every request is manually approved.",
+    step2Title: "Present or discover",
+    step2Text: "Inventors submit their invention and documents. Investors explore the published catalogue.",
+    step3Title: "Move forward together",
+    step3Text: "After moderation, the invention becomes visible and matching can begin.",
+    rolesTitle: "A place for every actor",
+    catalogueTitle: "Published inventions",
+    catalogueText: "African solutions, from concept to market-ready product.",
+    discover: "Discover",
+    finalTitle: "Your invention deserves to be seen.",
+    finalText: "Join InventAfrik and present your solution to investors and partners across the continent.",
+    footerText: "InventAfrik connects African inventors to the world.",
+    footerNote: "Platform in development, accounts manually approved.",
     searchPh: "Search an invention…", allDomains: "All domains", search: "Search",
     loading: "Loading…", emptyCatalogue: "No published invention yet.",
     loadMore: "Load more", back: "Back to catalogue",
@@ -217,18 +270,18 @@ function pageHtml(nonce) {
 <meta name="robots" content="noindex, nofollow">
 <title>InventAfrik</title>
 <style nonce="${nonce}">
-:root{--ink:#14213d;--gold:#b8860b;--bg:#f6f4ef;--card:#fff;--muted:#5b6577;--line:#e3ded2;--ok:#157347;--bad:#b02a37;--navy:#0b1f3a}
+:root{--ink:#14213d;--gold:#b8860b;--green:#128a43;--green2:#35c759;--bg:#f6f7f4;--card:#fff;--muted:#5b6577;--line:#e1e6dc;--ok:#157347;--bad:#b02a37;--navy:#0b2a5b;--navy2:#071c3d}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink)}
 header{background:var(--navy);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:5;flex-wrap:wrap}
-header .brand{font-weight:800;font-size:18px;cursor:pointer}header .brand span{color:#e8c15a}
+header .brand{font-weight:800;font-size:20px;cursor:pointer;line-height:1.05}header .brand span{color:var(--green2)}header .brand small{display:block;font-size:10px;font-weight:600;color:#cfe0f5;font-style:italic}
 header .spacer{flex:1}
 button{font:inherit;border:0;border-radius:10px;padding:12px 16px;min-height:48px;cursor:pointer;background:#e9e4d8;color:var(--ink);font-weight:600}
-button.primary{background:var(--gold);color:#fff}button.ok{background:var(--ok);color:#fff}button.bad{background:var(--bad);color:#fff}
+button.primary{background:var(--green);color:#fff}button.secondary{background:#fff;color:var(--navy)}button.outline-light{background:transparent;color:#fff;border:1px solid #ffffff88}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #8fd6a8;outline-offset:2px}button.ok{background:var(--ok);color:#fff}button.bad{background:var(--bad);color:#fff}
 button.ghost{background:transparent;color:#fff;border:1px solid #ffffff66;min-height:40px;padding:8px 12px}
 button:disabled{opacity:.5}
-main{max-width:680px;margin:0 auto;padding:16px}
-.hero{background:var(--navy);color:#fff;border-radius:16px;padding:26px 20px;margin:0 0 14px}
-.hero h1{font-size:25px;line-height:1.25;margin:0 0 8px}.hero p{margin:0;color:#d8e0ee}
+main{max-width:1120px;margin:0 auto;padding:16px}#view.narrow{max-width:680px;margin:0 auto}
+.hero{background:linear-gradient(135deg,var(--navy2),var(--navy) 55%,#0d5c33);color:#fff;border-radius:22px;padding:38px 28px;margin:0 0 16px;box-shadow:0 14px 34px #0b2a5b26}
+.hero h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:12px 0;max-width:780px}.hero p{margin:0;color:#e2ebf8;font-size:18px;line-height:1.55;max-width:720px}.hero-badge{display:inline-block;background:#ffffff1f;border:1px solid #ffffff55;border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px}.hero-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}.hero-actions button{flex:1;min-width:190px}.trust{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}.trust span{background:#0000002b;border-radius:999px;padding:7px 11px;font-size:13px;font-weight:600}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 12px}
 label{display:block;font-weight:600;margin:14px 0 6px}
 input,textarea,select{width:100%;padding:13px;border:1px solid #c9c2b2;border-radius:10px;font-size:16px;font:inherit;background:#fff}
@@ -248,12 +301,20 @@ a.doc{display:block;margin-top:8px;color:var(--gold);font-weight:700;overflow-wr
 .warn{background:#fdf3d7;border:1px solid #e8c15a;border-radius:12px;padding:14px;margin-top:16px}
 .warn p{margin:6px 0}.ack{display:flex;align-items:flex-start;gap:4px;font-weight:600;margin-top:12px}
 .searchrow{display:flex;gap:8px;flex-wrap:wrap}.searchrow input{flex:2;min-width:170px}.searchrow select{flex:1;min-width:150px}
+.section{margin:30px 0}.section-head{margin:0 0 14px}.section-head h2{font-size:28px;margin:0 0 6px}.section-head p{color:var(--muted);margin:0;font-size:16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 8px}.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;text-align:center}.stat b{display:block;font-size:30px;color:var(--navy)}.stat span{color:var(--muted);font-size:13px;font-weight:600}
+.grid-domains{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}.domain-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 14px;text-align:left;min-height:104px}.domain-card:hover{border-color:var(--green)}.domain-icon{display:block;font-size:28px;margin-bottom:8px}.domain-name{font-weight:800;color:var(--navy);line-height:1.25}
+.grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.role-card,.step-card{margin:0}.role-icon{font-size:34px;margin-bottom:10px}.step-num{width:38px;height:38px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;margin-bottom:12px}
+.grid-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px}.inv-card{margin:0;display:flex;flex-direction:column}.inv-card .actions{margin-top:auto;padding-top:14px}
+.final{background:linear-gradient(135deg,var(--navy),#0d5c33);color:#fff;border-radius:22px;padding:34px 26px;margin:34px 0 16px;text-align:center}.final h2{font-size:32px;margin:0 0 10px}.final p{color:#e2ebf8;max-width:680px;margin:0 auto}.final .hero-actions{justify-content:center;max-width:620px;margin-left:auto;margin-right:auto}
+.footer{text-align:center;color:var(--muted);padding:22px 10px 34px}.footer b{color:var(--navy)}
+@media(max-width:640px){main{padding:12px}.hero{padding:28px 20px}.hero p{font-size:16px}header .brand small{display:none}.stats{gap:7px}.stat{padding:12px 6px}.stat b{font-size:24px}.section-head h2{font-size:24px}}
 .hidden{display:none}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand" id="brand">Invent<span>Afrik</span></div>
+  <div class="brand" id="brand">Invent<span>Afrik</span><small id="brandSlogan"></small></div>
   <div class="spacer"></div>
   <button id="navCatalogue" class="ghost" type="button"></button>
   <button id="navSpace" class="ghost hidden" type="button"></button>
@@ -381,6 +442,7 @@ function applyStatic() {
   document.documentElement.lang = lang;
   document.title = t("title");
   document.getElementById("langBtn").textContent = lang === "fr" ? "EN" : "FR";
+  document.getElementById("brandSlogan").textContent = t("slogan");
   document.getElementById("navCatalogue").textContent = t("catalogue");
   document.getElementById("navSpace").textContent = t("mySpace");
   document.getElementById("navAdmin").textContent = t("admin");
@@ -397,6 +459,7 @@ function applyStatic() {
 }
 function go(view) {
   state.view = view;
+  document.getElementById("view").className = view === "home" ? "" : "narrow";
   showMsg("");
   applyStatic();
   if (view === "home") renderHome();
@@ -418,29 +481,107 @@ function inventionMeta(inv) {
     .filter(Boolean).join(" · ");
 }
 // ---------- Home / catalogue ----------
+function domainIcon(slug) {
+  var icons = { agriculture: "🌾", health: "✚", energy: "⚡", ict: "💻", water: "💧", industry: "🏭", environment: "♻️", education: "🎓", fintech: "◈", transport: "🚚", construction: "🏗️" };
+  return icons[slug] || "◆";
+}
+function scrollCatalogue() {
+  var s = document.getElementById("catalogueSection");
+  if (s) s.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function sectionHead(titleKey, textKey) {
+  var head = el("div", "section-head");
+  head.appendChild(el("h2", "", t(titleKey)));
+  if (textKey) head.appendChild(el("p", "", t(textKey)));
+  return head;
+}
 async function renderHome() {
   var view = document.getElementById("view");
+  view.className = "";
   view.textContent = "";
   var hero = el("section", "hero");
+  hero.appendChild(el("span", "hero-badge", t("heroBadge")));
   hero.appendChild(el("h1", "", t("heroTitle")));
   hero.appendChild(el("p", "", t("heroText")));
-  view.appendChild(hero);
+  var heroActions = el("div", "hero-actions");
   if (!state.me) {
-    [["inventor", "roleInventor", "roleInventorText"], ["investor", "roleInvestor", "roleInvestorText"], ["partner", "rolePartner", "rolePartnerText"]]
+    heroActions.appendChild(actionButton(t("ctaInventor"), "primary", function () {
+      state.regRole = "inventor"; go("register");
+    }));
+    heroActions.appendChild(actionButton(t("ctaInvestor"), "secondary", function () {
+      state.regRole = "investor"; go("register");
+    }));
+  } else {
+    heroActions.appendChild(actionButton(t("mySpace"), "primary", function () { go("space"); }));
+  }
+  heroActions.appendChild(actionButton(t("ctaCatalogue"), "outline-light", scrollCatalogue));
+  hero.appendChild(heroActions);
+  var trust = el("div", "trust");
+  ["trustApproval", "trustPrivate", "trustModeration"].forEach(function (k) {
+    trust.appendChild(el("span", "", "✓ " + t(k)));
+  });
+  hero.appendChild(trust);
+  view.appendChild(hero);
+
+  var stats = el("div", "stats");
+  [["statInventionsValue", "—", "statInventions"], ["statDomainsValue", "—", "statDomains"], ["", "3", "statRoles"]]
+    .forEach(function (s) {
+      var box = el("div", "stat");
+      var value = el("b", "", s[1]);
+      if (s[0]) value.id = s[0];
+      box.appendChild(value);
+      box.appendChild(el("span", "", t(s[2])));
+      stats.appendChild(box);
+    });
+  view.appendChild(stats);
+
+  var domainsSection = el("section", "section");
+  domainsSection.appendChild(sectionHead("domainsTitle", "domainsText"));
+  var domainGrid = el("div", "grid-domains");
+  domainGrid.id = "domainGrid";
+  domainGrid.appendChild(el("div", "empty", t("loading")));
+  domainsSection.appendChild(domainGrid);
+  view.appendChild(domainsSection);
+
+  if (!state.me) {
+    var rolesSection = el("section", "section");
+    rolesSection.appendChild(sectionHead("rolesTitle", ""));
+    var rolesGrid = el("div", "grid-3");
+    [["inventor", "💡", "roleInventor", "roleInventorText"], ["investor", "📈", "roleInvestor", "roleInvestorText"], ["partner", "🤝", "rolePartner", "rolePartnerText"]]
       .forEach(function (r) {
-        var card = el("div", "card");
-        card.appendChild(el("div", "name", t(r[1])));
-        card.appendChild(el("p", "body", t(r[2])));
+        var card = el("div", "card role-card");
+        card.appendChild(el("div", "role-icon", r[1]));
+        card.appendChild(el("div", "name", t(r[2])));
+        card.appendChild(el("p", "body", t(r[3])));
         var actions = el("div", "actions");
-        actions.appendChild(actionButton(t("join") + " — " + t(r[1]), "primary", function () {
+        actions.appendChild(actionButton(t("join") + " — " + t(r[2]), "primary", function () {
           state.regRole = r[0]; go("register");
         }));
         card.appendChild(actions);
-        view.appendChild(card);
+        rolesGrid.appendChild(card);
       });
+    rolesSection.appendChild(rolesGrid);
+    view.appendChild(rolesSection);
   }
+
+  var howSection = el("section", "section");
+  howSection.appendChild(sectionHead("howTitle", ""));
+  var howGrid = el("div", "grid-3");
+  [["1", "step1Title", "step1Text"], ["2", "step2Title", "step2Text"], ["3", "step3Title", "step3Text"]]
+    .forEach(function (s) {
+      var card = el("div", "card step-card");
+      card.appendChild(el("div", "step-num", s[0]));
+      card.appendChild(el("div", "name", t(s[1])));
+      card.appendChild(el("p", "body", t(s[2])));
+      howGrid.appendChild(card);
+    });
+  howSection.appendChild(howGrid);
+  view.appendChild(howSection);
+
+  var catSection = el("section", "section");
+  catSection.id = "catalogueSection";
+  catSection.appendChild(sectionHead("catalogueTitle", "catalogueText"));
   var catCard = el("div", "card");
-  catCard.appendChild(el("h2", "", t("catalogue")));
   var row = el("div", "searchrow");
   var q = textInput(state.cat.q, "search", 100);
   q.placeholder = t("searchPh");
@@ -453,36 +594,79 @@ async function renderHome() {
     state.cat.q = q.value.trim(); state.cat.domain = domainSel.value; loadCatalogue(true);
   }));
   catCard.appendChild(searchActions);
-  var list = el("div"); list.id = "catList";
-  catCard.appendChild(list);
+  catSection.appendChild(catCard);
+  var list = el("div", "grid-cards"); list.id = "catList";
+  catSection.appendChild(list);
   var moreActions = el("div", "actions");
   var more = actionButton(t("loadMore"), "", function () { state.cat.page += 1; loadCatalogue(false); });
   more.id = "catMore"; more.className = "hidden";
   moreActions.appendChild(more);
-  catCard.appendChild(moreActions);
-  view.appendChild(catCard);
+  catSection.appendChild(moreActions);
+  view.appendChild(catSection);
+
+  if (!state.me) {
+    var final = el("section", "final");
+    final.appendChild(el("h2", "", t("finalTitle")));
+    final.appendChild(el("p", "", t("finalText")));
+    var finalActions = el("div", "hero-actions");
+    finalActions.appendChild(actionButton(t("ctaInventor"), "primary", function () {
+      state.regRole = "inventor"; go("register");
+    }));
+    finalActions.appendChild(actionButton(t("ctaInvestor"), "secondary", function () {
+      state.regRole = "investor"; go("register");
+    }));
+    final.appendChild(finalActions);
+    view.appendChild(final);
+  }
+
+  var footer = el("footer", "footer");
+  var footerBrand = el("div", "");
+  footerBrand.appendChild(el("b", "", "InventAfrik"));
+  footer.appendChild(footerBrand);
+  footer.appendChild(el("div", "", t("footerText")));
+  footer.appendChild(el("div", "meta", t("footerNote")));
+  view.appendChild(footer);
+
   await loadDomains();
+  var statDomains = document.getElementById("statDomainsValue");
+  if (statDomains) statDomains.textContent = String(state.domains.length);
+  domainGrid.textContent = "";
+  if (!state.domains.length) domainGrid.appendChild(el("div", "empty", t("emptyCatalogue")));
   state.domains.forEach(function (d) {
     var o = el("option", "", lang === "fr" ? d.nameFr : d.nameEn);
     o.value = d.slug;
     if (d.slug === state.cat.domain) o.selected = true;
     domainSel.appendChild(o);
+    var card = document.createElement("button");
+    card.type = "button";
+    card.className = "domain-card";
+    card.appendChild(el("span", "domain-icon", domainIcon(d.slug)));
+    card.appendChild(el("span", "domain-name", lang === "fr" ? d.nameFr : d.nameEn));
+    card.onclick = function () {
+      state.cat.q = ""; q.value = "";
+      state.cat.domain = d.slug; domainSel.value = d.slug;
+      loadCatalogue(true);
+      scrollCatalogue();
+    };
+    domainGrid.appendChild(card);
   });
   loadCatalogue(true);
 }
+
 function renderCatalogue() {
   var list = document.getElementById("catList");
   if (!list) return;
   list.textContent = "";
   if (!state.cat.items.length) list.appendChild(el("div", "empty", t("emptyCatalogue")));
   state.cat.items.forEach(function (inv) {
-    var card = el("div", "card");
+    var card = el("div", "card inv-card");
+    if (domainName(inv)) card.appendChild(el("span", "badge", domainName(inv)));
     card.appendChild(el("div", "name", inv.title));
-    var meta = inventionMeta(inv);
+    var meta = [countryName(inv.countryCode), STR[lang].stages[inv.stage] || inv.stage].filter(Boolean).join(" · ");
     if (meta) card.appendChild(el("div", "meta", meta));
     card.appendChild(el("p", "body", inv.summary || ""));
     var actions = el("div", "actions");
-    actions.appendChild(actionButton(t("description"), "primary", function () { openPublicInvention(inv.slug); }));
+    actions.appendChild(actionButton(t("discover"), "primary", function () { openPublicInvention(inv.slug); }));
     card.appendChild(actions);
     list.appendChild(card);
   });
@@ -500,12 +684,17 @@ async function loadCatalogue(reset) {
     var data = await api("/api/v1/inventions?" + params.join("&"));
     state.cat.items = state.cat.items.concat(data.data || []);
     state.cat.pages = (data.meta && data.meta.pages) || 1;
+    if (!state.cat.q && !state.cat.domain) {
+      var statInventions = document.getElementById("statInventionsValue");
+      if (statInventions) statInventions.textContent = String((data.meta && data.meta.total) || 0);
+    }
     renderCatalogue();
   } catch (e) { showMsg(errText(e)); renderCatalogue(); }
 }
 async function openPublicInvention(slug) {
   showMsg("");
   var view = document.getElementById("view");
+  view.className = "narrow";
   view.textContent = "";
   view.appendChild(el("div", "empty", t("loading")));
   try {

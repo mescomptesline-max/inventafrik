@@ -37,6 +37,14 @@ test('GET / serves the public interface with strict headers', async () => {
   assert.match(html, /description complète et les photos publiques seront visibles de tous/);
   assert.match(html, /full description and public photos will be visible to everyone/);
   assert.match(html, /documents privés restent invisibles du public, mais l'administration peut les lire/);
+  // Phase 13 homepage: domains, how it works, honest trust points, FR and EN.
+  for (const needle of [
+    'Explorer par domaine', 'Explore by domain',
+    'Comment ça marche', 'How it works',
+    "Ton invention mérite d'être vue.", 'Your invention deserves to be seen.',
+    'Documents privés protégés', 'Protected private documents',
+    'Inventions modérées avant publication', 'Inventions moderated before publication',
+  ]) assert.ok(html.includes(needle), `homepage references ${needle}`);
   assert.match(html, /Private documents stay hidden from the public, but the administration can read them/);
 });
 
