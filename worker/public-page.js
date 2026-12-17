@@ -52,6 +52,11 @@ const STRINGS = {
     finalText: "Rejoins InventAfrik et présente ta solution aux investisseurs et partenaires du continent.",
     footerText: "InventAfrik connecte les inventeurs africains au monde.",
     footerNote: "Plateforme en développement, comptes approuvés manuellement.",
+    legalTerms: "Conditions d'utilisation", legalPrivacy: "Confidentialité",
+    legalNotice: "Mentions légales", contact: "Contact",
+    acceptTermsA: "J'accepte les ", acceptTermsB: " et la ",
+    acceptRequired: "Tu dois accepter les conditions d'utilisation et la politique de confidentialité pour envoyer ta demande.",
+    legalDraftNote: "Texte de référence, à faire valider par un conseil juridique avant la mise en production.",
     searchPh: "Rechercher une invention…", allDomains: "Tous les domaines", search: "Rechercher",
     loading: "Chargement…", emptyCatalogue: "Aucune invention publiée pour le moment.",
     loadMore: "Charger plus", back: "Retour au catalogue",
@@ -198,6 +203,11 @@ const STRINGS = {
     finalText: "Join InventAfrik and present your solution to investors and partners across the continent.",
     footerText: "InventAfrik connects African inventors to the world.",
     footerNote: "Platform in development, accounts manually approved.",
+    legalTerms: "Terms of use", legalPrivacy: "Privacy policy",
+    legalNotice: "Legal notice", contact: "Contact",
+    acceptTermsA: "I accept the ", acceptTermsB: " and the ",
+    acceptRequired: "You must accept the terms of use and the privacy policy to send your request.",
+    legalDraftNote: "Reference text, to be validated by legal counsel before going to production.",
     searchPh: "Search an invention…", allDomains: "All domains", search: "Search",
     loading: "Loading…", emptyCatalogue: "No published invention yet.",
     loadMore: "Load more", back: "Back to catalogue",
@@ -312,9 +322,88 @@ const STRINGS = {
 // African countries (ISO code, FR name, EN name) for the country selects.
 const COUNTRIES = "DZ:Algérie:Algeria;AO:Angola:Angola;BJ:Bénin:Benin;BW:Botswana:Botswana;BF:Burkina Faso:Burkina Faso;BI:Burundi:Burundi;CV:Cabo Verde:Cabo Verde;CM:Cameroun:Cameroon;CF:Centrafrique:Central African Republic;TD:Tchad:Chad;KM:Comores:Comoros;CG:Congo:Congo;CD:RD Congo:DR Congo;CI:Côte d'Ivoire:Ivory Coast;DJ:Djibouti:Djibouti;EG:Égypte:Egypt;GQ:Guinée équatoriale:Equatorial Guinea;ER:Érythrée:Eritrea;SZ:Eswatini:Eswatini;ET:Éthiopie:Ethiopia;GA:Gabon:Gabon;GM:Gambie:Gambia;GH:Ghana:Ghana;GN:Guinée:Guinea;GW:Guinée-Bissau:Guinea-Bissau;KE:Kenya:Kenya;LS:Lesotho:Lesotho;LR:Libéria:Liberia;LY:Libye:Libya;MG:Madagascar:Madagascar;MW:Malawi:Malawi;ML:Mali:Mali;MR:Mauritanie:Mauritania;MU:Maurice:Mauritius;MA:Maroc:Morocco;MZ:Mozambique:Mozambique;NA:Namibie:Namibia;NE:Niger:Niger;NG:Nigéria:Nigeria;RW:Rwanda:Rwanda;ST:Sao Tomé-et-Principe:Sao Tome and Principe;SN:Sénégal:Senegal;SC:Seychelles:Seychelles;SL:Sierra Leone:Sierra Leone;SO:Somalie:Somalia;ZA:Afrique du Sud:South Africa;SS:Soudan du Sud:South Sudan;SD:Soudan:Sudan;TZ:Tanzanie:Tanzania;TG:Togo:Togo;TN:Tunisie:Tunisia;UG:Ouganda:Uganda;ZM:Zambie:Zambia;ZW:Zimbabwe:Zimbabwe";
 
+// Legal + contact pages (phase 16). Base texts reused from the Next.js
+// reference i18n (legal.terms.body / legal.privacy.body, FR and EN) and
+// completed to match the real Worker product. No invented contact detail:
+// PUBLIC_CONTACT stays empty until Bonaventure provides the real entity and
+// coordinates before production; the contact page says so honestly and
+// there is deliberately no contact form (no fake send, nothing stored).
+const PUBLIC_CONTACT = {
+  entity: "", // À COMPLÉTER AVANT PRODUCTION : entité éditrice
+  email: "", // À COMPLÉTER AVANT PRODUCTION : e-mail public de contact
+  phone: "", // À COMPLÉTER AVANT PRODUCTION : téléphone public (optionnel)
+  address: "", // À COMPLÉTER AVANT PRODUCTION : adresse postale
+};
+const LEGAL_PAGES = {
+  fr: {
+    terms: { title: "Conditions d'utilisation", sections: [
+      ["1. Objet", "InventAfrik est une plateforme panafricaine qui met en relation inventeurs, investisseurs et partenaires autour des inventions africaines. La plateforme est en développement : certaines fonctions peuvent évoluer, être limitées ou temporairement indisponibles."],
+      ["2. Comptes", "Chaque compte (inventeur, investisseur ou partenaire) est approuvé manuellement par l'administration avant la première connexion. En créant un compte, tu t'engages à fournir des informations exactes et à respecter les droits de tiers. L'administration peut refuser une demande, suspendre ou fermer un compte en cas de manquement."],
+      ["3. Inventions et publication", "Chaque invention est modérée avant publication. Après publication, le titre, le résumé, la description complète et les photos publiques sont visibles de tous, sans connexion. Les inventeurs restent seuls responsables du contenu publié. La publication sur InventAfrik ne constitue pas, à elle seule, une protection juridique de l'invention : il appartient à l'inventeur de protéger ses droits avant toute divulgation."],
+      ["4. Documents privés", "Les documents privés joints à une invention restent invisibles du public. L'administration peut les lire pour la modération. Ne dépose pas un document que tu ne veux pas montrer à l'administration."],
+      ["5. Mise en relation", "Les favoris sont privés. Quand un investisseur ou un partenaire manifeste un intérêt, l'inventeur voit son nom, son rôle et son pays ; aucune coordonnée n'est partagée avant l'acceptation de l'inventeur. La messagerie ne s'ouvre qu'après acceptation, entre les deux parties. L'administration n'a pas accès au contenu des messages. Les échanges et propositions entre membres n'engagent pas InventAfrik, qui n'est partie à aucun contrat conclu entre membres."],
+      ["6. Paiement", "Aucun paiement en ligne n'est proposé actuellement sur la plateforme. Si un paiement t'est demandé au nom d'InventAfrik en dehors de la plateforme, considère-le comme suspect."],
+      ["7. Modération", "InventAfrik se réserve le droit de modérer, refuser ou retirer tout contenu, et de suspendre tout compte en cas de manquement aux présentes conditions."],
+      ["8. Évolution des conditions", "Ces conditions peuvent évoluer avec la plateforme. La version publiée sur cette page est celle qui s'applique."],
+    ]},
+    privacy: { title: "Politique de confidentialité", sections: [
+      ["1. Données collectées", "InventAfrik collecte uniquement les données nécessaires au fonctionnement de la plateforme : informations de compte et de profil, inventions et fichiers déposés, favoris, manifestations d'intérêt, messages, notifications, et journaux techniques et d'audit des actions sensibles."],
+      ["2. Ce qui est public, ce qui ne l'est pas", "Après modération et publication, une invention (titre, résumé, description complète, photos publiques) est visible de tous. Les favoris sont privés. Avant l'acceptation d'une manifestation d'intérêt, aucune coordonnée (e-mail, téléphone, ville, organisation) n'est exposée à l'autre partie. Les documents privés sont invisibles du public mais lisibles par l'administration pour la modération."],
+      ["3. Messages", "Les messages sont visibles par les deux parties de la discussion. L'administration n'a pas accès à leur contenu. Ils ne sont pas chiffrés de bout en bout : ne partage pas d'informations sensibles que tu ne veux pas voir stockées sur la plateforme."],
+      ["4. Mots de passe et cookies", "Les mots de passe sont stockés sous forme hachée, jamais en clair. Le cookie de session est strictement nécessaire à la connexion ; la préférence de langue est stockée dans ton navigateur. Aucun cookie publicitaire n'est utilisé."],
+      ["5. Partage", "InventAfrik ne vend pas tes données. Elles sont hébergées chez le prestataire d'hébergement de la plateforme et ne sont partagées avec d'autres membres que dans les cas décrits ci-dessus (invention publiée, intérêt accepté)."],
+      ["6. Tes droits", "Tu peux demander l'accès, la rectification ou la suppression de tes données. Les coordonnées publiques de contact seront publiées sur la page Contact au lancement ; en attendant, les membres peuvent passer par leur espace utilisateur."],
+    ]},
+    notice: { title: "Mentions légales", sections: [
+      ["Éditeur", "Plateforme en développement. L'identité complète de l'entité éditrice (dénomination, forme juridique, immatriculation, adresse, directeur de la publication) sera publiée ici avant la mise en production."],
+      ["Hébergement", "La plateforme est hébergée sur l'infrastructure Cloudflare. Les coordonnées complètes de l'hébergeur seront publiées ici avant la mise en production."],
+      ["Propriété intellectuelle", "Les inventions, textes, photos et documents publiés par les membres restent la propriété de leurs auteurs. Le nom et le logo InventAfrik ne peuvent pas être réutilisés sans autorisation."],
+      ["Accès", "L'accès aux fonctions membres est réservé aux comptes approuvés manuellement par l'administration."],
+    ]},
+    contact: { title: "Contact", sections: [
+      ["Coordonnées publiques", "Les coordonnées publiques d'InventAfrik (e-mail, téléphone, adresse) seront publiées sur cette page au lancement de la plateforme. Nous ne publions aucune coordonnée fictive en attendant."],
+      ["Membres", "Si tu as déjà un compte approuvé, passe par ton espace utilisateur pour tes inventions, tes demandes et tes discussions."],
+      ["Pas de formulaire pour le moment", "Il n'y a pas encore de formulaire de contact : nous préférons ne pas simuler un envoi qui n'aboutirait nulle part. Un canal de contact réel sera ouvert au lancement."],
+    ]},
+  },
+  en: {
+    terms: { title: "Terms of use", sections: [
+      ["1. Purpose", "InventAfrik is a pan-African platform connecting inventors, investors and partners around African inventions. The platform is in development: some features may change, be limited or temporarily unavailable."],
+      ["2. Accounts", "Every account (inventor, investor or partner) is manually approved by the administration before the first sign-in. By creating an account you agree to provide accurate information and to respect the rights of third parties. The administration may reject a request, suspend or close an account in case of breach."],
+      ["3. Inventions and publication", "Every invention is moderated before publication. Once published, the title, summary, full description and public photos are visible to everyone, without signing in. Inventors remain solely responsible for the content they publish. Publishing on InventAfrik does not, by itself, constitute legal protection for the invention: it is up to the inventor to protect their rights before any disclosure."],
+      ["4. Private documents", "Private documents attached to an invention stay hidden from the public. The administration can read them for moderation. Do not upload a document you do not want the administration to see."],
+      ["5. Matching", "Favorites are private. When an investor or partner expresses interest, the inventor sees their name, role and country; no contact details are shared before the inventor accepts. Messaging only opens after acceptance, between the two parties. The administration has no access to message content. Exchanges and proposals between members do not bind InventAfrik, which is not a party to any contract between members."],
+      ["6. Payment", "No online payment is currently offered on the platform. If you are asked for payment in InventAfrik's name outside the platform, treat it as suspicious."],
+      ["7. Moderation", "InventAfrik reserves the right to moderate, reject or remove any content and to suspend any account in case of breach of these terms."],
+      ["8. Changes to these terms", "These terms may evolve with the platform. The version published on this page is the one that applies."],
+    ]},
+    privacy: { title: "Privacy policy", sections: [
+      ["1. Data collected", "InventAfrik only collects the data needed to operate the platform: account and profile information, inventions and uploaded files, favorites, expressions of interest, messages, notifications, and technical and audit logs of sensitive actions."],
+      ["2. What is public, what is not", "After moderation and publication, an invention (title, summary, full description, public photos) is visible to everyone. Favorites are private. Before an expression of interest is accepted, no contact details (email, phone, city, organisation) are exposed to the other party. Private documents are hidden from the public but readable by the administration for moderation."],
+      ["3. Messages", "Messages are visible to the two parties of the conversation. The administration has no access to their content. They are not end-to-end encrypted: do not share sensitive information you do not want stored on the platform."],
+      ["4. Passwords and cookies", "Passwords are stored hashed, never in plain text. The session cookie is strictly necessary to sign in; the language preference is stored in your browser. No advertising cookies are used."],
+      ["5. Sharing", "InventAfrik does not sell your data. It is hosted with the platform's hosting provider and only shared with other members in the cases described above (published invention, accepted interest)."],
+      ["6. Your rights", "You can request access, correction or deletion of your data. Public contact details will be published on the Contact page at launch; meanwhile, members can go through their user space."],
+    ]},
+    notice: { title: "Legal notice", sections: [
+      ["Publisher", "Platform in development. The full identity of the publishing entity (name, legal form, registration, address, publication director) will be published here before going to production."],
+      ["Hosting", "The platform is hosted on Cloudflare infrastructure. The host's full details will be published here before going to production."],
+      ["Intellectual property", "Inventions, texts, photos and documents published by members remain their authors' property. The InventAfrik name and logo may not be reused without permission."],
+      ["Access", "Member features are reserved for accounts manually approved by the administration."],
+    ]},
+    contact: { title: "Contact", sections: [
+      ["Public contact details", "InventAfrik's public contact details (email, phone, address) will be published on this page at the platform launch. We publish no fictitious details meanwhile."],
+      ["Members", "If you already have an approved account, use your user space for your inventions, requests and conversations."],
+      ["No form for now", "There is no contact form yet: we prefer not to simulate a send that would go nowhere. A real contact channel will open at launch."],
+    ]},
+  },
+};
+
 function pageHtml(nonce) {
   const strings = JSON.stringify(STRINGS).replace(/</g, "\\u003c");
   const countries = JSON.stringify(COUNTRIES);
+  const legalPages = JSON.stringify(LEGAL_PAGES).replace(/</g, "\\u003c");
+  const publicContact = JSON.stringify(PUBLIC_CONTACT).replace(/</g, "\\u003c");
   return `<!doctype html>
 <html lang="fr">
 <head>
@@ -361,7 +450,7 @@ a.doc{display:block;margin-top:8px;color:var(--gold);font-weight:700;overflow-wr
 .grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.role-card,.step-card{margin:0}.role-icon{font-size:34px;margin-bottom:10px}.step-num{width:38px;height:38px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;margin-bottom:12px}
 .grid-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px}.inv-card{margin:0;display:flex;flex-direction:column}.inv-card .actions{margin-top:auto;padding-top:14px}
 .final{background:linear-gradient(135deg,var(--navy),#0d5c33);color:#fff;border-radius:22px;padding:34px 26px;margin:34px 0 16px;text-align:center}.final h2{font-size:32px;margin:0 0 10px}.final p{color:#e2ebf8;max-width:680px;margin:0 auto}.final .hero-actions{justify-content:center;max-width:620px;margin-left:auto;margin-right:auto}
-.footer{text-align:center;color:var(--muted);padding:22px 10px 34px}.footer b{color:var(--navy)}
+.footer{text-align:center;}.footer-links{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}.footer-links a{color:var(--navy);font-weight:700;text-decoration:none;padding:10px 8px}.legal h2{font-size:26px}.legal h3{text-transform:none;letter-spacing:0;color:var(--navy);font-size:17px;margin-top:20px}.legal p{line-height:1.65;color:var(--ink)}.ack a{color:var(--navy);font-weight:700}color:var(--muted);padding:22px 10px 34px}.footer b{color:var(--navy)}
 @media(max-width:640px){main{padding:12px}.hero{padding:28px 20px}.hero p{font-size:16px}header .brand small{display:none}.stats{gap:7px}.stat{padding:12px 6px}.stat b{font-size:24px}.section-head h2{font-size:24px}}
 .hidden{display:none}
 </style>
@@ -385,6 +474,8 @@ a.doc{display:block;margin-top:8px;color:var(--gold);font-weight:700;overflow-wr
 <script nonce="${nonce}">
 "use strict";
 var STR = ${strings};
+var LEGAL = ${legalPages};
+var PUBLIC_CONTACT = ${publicContact};
 var COUNTRIES = ${countries}.split(";").map(function (s) { var p = s.split(":"); return { code: p[0], fr: p[1], en: p[2] }; });
 var lang = "fr";
 try { lang = localStorage.getItem("inventafrik-lang") === "en" ? "en" : "fr"; } catch (e) {}
@@ -526,6 +617,7 @@ function go(view) {
   else if (view === "register") renderRegister();
   else if (view === "login") renderLogin();
   else if (view === "space") renderSpace();
+  else if (view.indexOf("legal:") === 0) renderLegal(view.slice(6));
   window.scrollTo(0, 0);
 }
 async function loadDomains() {
@@ -679,13 +771,7 @@ async function renderHome() {
     view.appendChild(final);
   }
 
-  var footer = el("footer", "footer");
-  var footerBrand = el("div", "");
-  footerBrand.appendChild(el("b", "", "InventAfrik"));
-  footer.appendChild(footerBrand);
-  footer.appendChild(el("div", "", t("footerText")));
-  footer.appendChild(el("div", "meta", t("footerNote")));
-  view.appendChild(footer);
+  view.appendChild(legalFooter());
 
   await loadDomains();
   var statDomains = document.getElementById("statDomainsValue");
@@ -987,6 +1073,44 @@ async function openConversation(id) {
     window.scrollTo(0, 0);
   } catch (e) { showMsg(errText(e)); go("space"); }
 }
+// ---------- Legal / contact ----------
+var LEGAL_PATHS = { terms: "/conditions", privacy: "/confidentialite", notice: "/mentions-legales", contact: "/contact" };
+function legalFooter() {
+  var footer = el("footer", "footer");
+  var brand = el("div", ""); brand.appendChild(el("b", "", "InventAfrik")); footer.appendChild(brand);
+  footer.appendChild(el("div", "", t("footerText")));
+  footer.appendChild(el("div", "meta", t("footerNote")));
+  var links = el("nav", "footer-links");
+  [["terms", "legalTerms"], ["privacy", "legalPrivacy"], ["notice", "legalNotice"], ["contact", "contact"]].forEach(function (pair) {
+    var a = document.createElement("a");
+    a.href = LEGAL_PATHS[pair[0]]; a.textContent = t(pair[1]);
+    a.onclick = function (e) { e.preventDefault(); go("legal:" + pair[0]); };
+    links.appendChild(a);
+  });
+  footer.appendChild(links);
+  return footer;
+}
+function renderLegal(page) {
+  var view = document.getElementById("view");
+  view.textContent = "";
+  var data = (LEGAL[lang] || LEGAL.fr)[page] || LEGAL[lang].terms;
+  var card = el("div", "card legal");
+  card.appendChild(el("h2", "", data.title));
+  card.appendChild(el("div", "msg info", t("legalDraftNote")));
+  data.sections.forEach(function (sec) {
+    card.appendChild(el("h3", "", sec[0]));
+    card.appendChild(el("p", "", sec[1]));
+  });
+  if (page === "contact") {
+    var shown = [PUBLIC_CONTACT.entity, PUBLIC_CONTACT.email, PUBLIC_CONTACT.phone, PUBLIC_CONTACT.address].filter(Boolean);
+    shown.forEach(function (line) { card.appendChild(el("p", "", line)); });
+  }
+  var actions = el("div", "actions");
+  actions.appendChild(actionButton(t("back"), "", function () { go("home"); }));
+  card.appendChild(actions);
+  view.appendChild(card);
+  view.appendChild(legalFooter());
+}
 // ---------- Register / login ----------
 function renderRegister() {
   var view = document.getElementById("view");
@@ -1025,9 +1149,27 @@ function renderRegister() {
   card.appendChild(field(t("password") + " — " + t("passwordHint"), password));
   var confirm = textInput("", "password", 200); confirm.autocomplete = "new-password";
   card.appendChild(field(t("passwordConfirm"), confirm));
+  var accept = document.createElement("input");
+  accept.type = "checkbox"; accept.id = "acceptTerms";
+  var ack = el("label", "ack");
+  ack.appendChild(accept);
+  var ackText = el("span", "", t("acceptTermsA"));
+  var termsLink = document.createElement("a");
+  termsLink.href = "/conditions"; termsLink.target = "_blank"; termsLink.rel = "noopener";
+  termsLink.textContent = t("legalTerms");
+  var privacyLink = document.createElement("a");
+  privacyLink.href = "/confidentialite"; privacyLink.target = "_blank"; privacyLink.rel = "noopener";
+  privacyLink.textContent = t("legalPrivacy");
+  ackText.appendChild(termsLink);
+  ackText.appendChild(document.createTextNode(t("acceptTermsB")));
+  ackText.appendChild(privacyLink);
+  ackText.appendChild(document.createTextNode("."));
+  ack.appendChild(ackText);
+  card.appendChild(ack);
   var actions = el("div", "actions");
   var submit = actionButton(t("createAccount"), "primary", async function () {
     showMsg("");
+    if (!accept.checked) { showMsg(t("acceptRequired")); return; }
     if (password.value !== confirm.value) { showMsg(STR[lang].errors.password_mismatch); return; }
     submit.disabled = true;
     var body = {
@@ -1446,6 +1588,10 @@ checkSession().then(function () {
   if (initial === "/inscription") go("register");
   else if (initial === "/connexion") go(state.me ? "space" : "login");
   else if (initial === "/mon-espace") go(state.me ? "space" : "login");
+  else if (initial === "/conditions" || initial === "/terms") go("legal:terms");
+  else if (initial === "/confidentialite" || initial === "/privacy") go("legal:privacy");
+  else if (initial === "/mentions-legales" || initial === "/legal-notice") go("legal:notice");
+  else if (initial === "/contact") go("legal:contact");
   else go("home");
 });
 </script>
@@ -1453,7 +1599,9 @@ checkSession().then(function () {
 </html>`;
 }
 
-const PUBLIC_PATHS = new Set(["/", "/inscription", "/connexion", "/mon-espace"]);
+const PUBLIC_PATHS = new Set(["/", "/inscription", "/connexion", "/mon-espace",
+  "/conditions", "/terms", "/confidentialite", "/privacy",
+  "/mentions-legales", "/legal-notice", "/contact"]);
 
 export function routePublicPage(request, url) {
   if (!PUBLIC_PATHS.has(url.pathname)) return null;
